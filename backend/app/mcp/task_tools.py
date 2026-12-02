@@ -30,6 +30,8 @@ TASK_TOOL_NAMES = {
     "request_additional_evidence",
     "get_investigation_evidence",
     "get_investigation_status",
+    "list_pending_assistant_runs",
+    "submit_assistant_response",
 }
 
 
@@ -134,6 +136,34 @@ def list_task_mcp_tools(role: str) -> list[types.Tool]:
                 "required": ["investigation_id"],
             },
         ),
+        types.Tool(
+            name="list_pending_assistant_runs",
+            description=(
+                "List Assistant runs waiting for Antigravity AI reasoning in the workspace, "
+                "including the user message, recent conversation history, and any collected diagnostic tool evidence."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+                },
+            },
+        ),
+        types.Tool(
+            name="submit_assistant_response",
+            description=(
+                "Submit an Antigravity AI response for a WAITING_FOR_USER Assistant run so it appears directly in the Assistant UI."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "run_id": {"type": "string"},
+                    "content": {"type": "string"},
+                    "summary": {"type": "string"},
+                },
+                "required": ["run_id", "content"],
+            },
+        ),
     ]
 
 
@@ -151,6 +181,72 @@ async def call_task_mcp_tool(
         )
 
     try:
+        if name == "list_pending_assistant_runs":
+            from app.db.models import AssistantRunRecord, ConversationMessageRecord
+
+            limit = min(max(int(arguments.get("limit", 10)), 1), 50)
+            runs = (
+                (
+                    await session.execute(
+                        select(AssistantRunRecord)
+                        .where(
+                            AssistantRunRecord.workspace_id == context.workspace_id,
+                            AssistantRunRecord.status == "WAITING_FOR_USER",
+                        )
+                        .order_by(AssistantRunRecord.created_at.desc())
+                        .limit(limit)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            items = []
+            for r in runs:
+                msgs = (
+                    (
+                        await session.execute(
+                            select(ConversationMessageRecord).where(
+                                ConversationMessageRecord.run_id == r.id
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                umsg = next((m for m in msgs if m.role == "user"), None)
+                amsg = next((m for m in msgs if m.role == "assistant"), None)
+                items.append(
+                    {
+                        "run_id": str(r.id),
+                        "conversation_id": str(r.conversation_id),
+                        "intent": r.intent,
+                        "user_message": redact_text(umsg.content) if umsg else "",
+                        "waiting_instruction": r.waiting_instruction,
+                        "collected_blocks": amsg.content_blocks_json if amsg else [],
+                        "evidence_refs": amsg.evidence_refs_json if amsg else [],
+                    }
+                )
+            return False, json.dumps({"pending_runs": items})
+
+        if name == "submit_assistant_response":
+            from app.assistant.service import submit_external_assistant_response
+
+            msg = await submit_external_assistant_response(
+                session,
+                workspace_id=context.workspace_id,
+                run_id=UUID(str(arguments["run_id"])),
+                user_id=context.user_id,
+                role_name=context.role,
+                content=str(arguments["content"]),
+            )
+            return False, json.dumps(
+                {
+                    "status": "COMPLETED",
+                    "message_id": str(msg.id),
+                    "content": msg.content,
+                }
+            )
+
         if name == "list_pending_agent_tasks":
             inv_id = (
                 UUID(arguments["investigation_id"]) if arguments.get("investigation_id") else None

@@ -33,7 +33,7 @@ export function AssistantPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [serviceName, setServiceName] = useState("orders-api-sandbox");
   const [externalProjectId, setExternalProjectId] = useState<string>("");
-  const [runtimeMode, setRuntimeMode] = useState("deterministic_test");
+  const [runtimeMode, setRuntimeMode] = useState("antigravity_interactive");
   const [draft, setDraft] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);

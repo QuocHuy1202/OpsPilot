@@ -2,6 +2,7 @@
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assistant.intent_router import classify_intent
 from app.assistant.language import detect_language, normalize_vi_en
@@ -56,6 +57,7 @@ def test_bilingual_vietnamese_and_english_intent_classification() -> None:
 @pytest.mark.asyncio
 async def test_bilingual_assistant_end_to_end_responses(
     seeded_client: tuple[AsyncClient, dict[str, str]],
+    db_session: AsyncSession,
 ) -> None:
     client, ctx = seeded_client
     ws_id = ctx["primary_ws_id"]
@@ -101,7 +103,31 @@ async def test_bilingual_assistant_end_to_end_responses(
     assert "OpsPilot Assistant is ready" not in d1.json()["assistant_message"]["content"]
     assert d1.json()["run"]["intent"] == "DEPLOYMENT_REVIEW"
 
-    # 4. Antigravity Interactive mode for general semantic reasoning -> WAITING_FOR_USER -> submit-response
+    # 4. Antigravity Interactive mode for greeting, health check & general semantic reasoning -> WAITING_FOR_USER -> MCP / submit-response
+    ag_greet = await client.post(
+        f"/api/v1/workspaces/{ws_id}/assistant/conversations/{conv_id}/messages",
+        headers=inv_headers,
+        json={
+            "content": "xin chao",
+            "execution_mode": "antigravity_interactive",
+        },
+    )
+    assert ag_greet.status_code == 200
+    assert ag_greet.json()["run"]["status"] == "WAITING_FOR_USER"
+    assert "Antigravity AI" in ag_greet.json()["assistant_message"]["content"]
+
+    ag_health = await client.post(
+        f"/api/v1/workspaces/{ws_id}/assistant/conversations/{conv_id}/messages",
+        headers=inv_headers,
+        json={
+            "content": "kiểm tra hệ thống xem có ổn không",
+            "execution_mode": "antigravity_interactive",
+        },
+    )
+    assert ag_health.status_code == 200
+    assert ag_health.json()["run"]["status"] == "WAITING_FOR_USER"
+    assert "Antigravity AI" in ag_health.json()["assistant_message"]["content"]
+
     ag = await client.post(
         f"/api/v1/workspaces/{ws_id}/assistant/conversations/{conv_id}/messages",
         headers=inv_headers,
@@ -121,3 +147,46 @@ async def test_bilingual_assistant_end_to_end_responses(
     )
     assert sub.status_code == 200
     assert "Antigravity AI" in sub.json()["content"]
+
+    # 5. Verify MCP tools list_pending_assistant_runs & submit_assistant_response without extra auth login
+    import json
+    from uuid import UUID
+
+    from app.mcp.task_tools import call_task_mcp_tool
+    from app.tools.contracts import ExecutionContext
+
+    greet_run_id = ag_greet.json()["run"]["id"]
+    me_resp = await client.get("/api/v1/auth/me", headers=inv_headers)
+    assert me_resp.status_code == 200
+    exec_ctx = ExecutionContext(
+        user_id=UUID(me_resp.json()["id"]),
+        workspace_id=UUID(ws_id),
+        role="investigator",
+        project_id=None,
+        request_id="test-mcp-assistant",
+        execution_source="mcp",
+    )
+    is_err, list_out = await call_task_mcp_tool(
+        name="list_pending_assistant_runs",
+        arguments={"limit": 10},
+        context=exec_ctx,
+        session=db_session,
+    )
+    assert not is_err, list_out
+    pending = json.loads(list_out)
+    assert any(r["run_id"] == greet_run_id for r in pending["pending_runs"])
+
+    is_err2, sub_out = await call_task_mcp_tool(
+        name="submit_assistant_response",
+        arguments={
+            "run_id": greet_run_id,
+            "content": "Xin chào! Tôi là Antigravity AI đã kết nối qua MCP.",
+        },
+        context=exec_ctx,
+        session=db_session,
+    )
+    assert not is_err2, sub_out
+    sub_data = json.loads(sub_out)
+    assert sub_data["status"] == "COMPLETED"
+    assert "Antigravity AI" in sub_data["content"]
+    await db_session.commit()

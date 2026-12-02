@@ -29,10 +29,17 @@ test.describe("OpsPilot Redesigned UI & i18n End-to-End Suite", () => {
     await expect(page.getByText(/How can I help your operations today/i)).toBeVisible();
     await page.screenshot({ path: `${SCREENSHOT_DIR}/after-01-assistant-en.png` });
 
-    // Test Vietnamese greeting ("xin chao") & system health check ("kiểm tra hệ thống xem có ổn không")
+    // Test Vietnamese greeting ("xin chao") in default Antigravity Interactive mode -> waits for Antigravity AI via MCP
     await page.getByRole("button", { name: "VI", exact: true }).click();
     await expect(page.getByText(/Hôm nay tôi có thể giúp gì/i)).toBeVisible();
     await page.screenshot({ path: `${SCREENSHOT_DIR}/after-02-assistant-vi.png` });
+
+    await page.getByPlaceholder(/Nhập câu hỏi/i).fill("xin chao");
+    await page.getByRole("button", { name: /^Gửi$/i }).click();
+    await expect(page.getByText(/Đang chờ Antigravity AI/i)).toBeVisible({ timeout: 15_000 });
+
+    // Switch to deterministic_test for immediate offline NLU & tool synthesis checks
+    await page.getByLabel("Execution runtime").selectOption("deterministic_test");
 
     await page.getByPlaceholder(/Nhập câu hỏi/i).fill("xin chao");
     await page.getByRole("button", { name: /^Gửi$/i }).click();

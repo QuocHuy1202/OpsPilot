@@ -351,7 +351,29 @@ async def send_message(
     gateway = get_tool_gateway()
     lang = detect_language(payload.content, payload.language)
 
-    if resolution.intent == "GREETING":
+    if runtime_mode == "antigravity_interactive" and resolution.intent in (
+        "GREETING",
+        "CAPABILITY_QUESTION",
+    ):
+        instruction = (
+            f"Use OpsPilot MCP `list_pending_assistant_runs`, read user message '{payload.content[:200]}', "
+            f"and call `submit_assistant_response(run_id='{run.id}', content=...)` in {lang.upper()}."
+        )
+        run.status = "WAITING_FOR_USER"
+        run.waiting_instruction = instruction
+        reply_text = (
+            "Đang chờ **Antigravity AI** trả lời trực tiếp câu hỏi của bạn qua MCP."
+            if lang == "vi"
+            else "Waiting for **Antigravity AI** to respond directly via MCP."
+        )
+        blocks.append(
+            ContentBlock(
+                block_type="runtime_waiting",
+                title="Waiting for Antigravity AI",
+                data={"run_id": str(run.id), "instruction": instruction},
+            )
+        )
+    elif resolution.intent == "GREETING":
         reply_text = synthesize_greeting(lang, runtime_mode)
         run.status = "COMPLETED"
     elif resolution.intent == "CAPABILITY_QUESTION":
@@ -476,15 +498,37 @@ async def send_message(
                     "summary": health_val,
                 }
             )
-        reply_text = synthesize_system_health(lang, checks)
-        blocks.append(
-            ContentBlock(
-                block_type="service_health",
-                title="System Health Summary",
-                data={"checks": checks},
+        if runtime_mode == "antigravity_interactive":
+            instruction = (
+                f"Use OpsPilot MCP `submit_assistant_response(run_id='{run.id}', content=...)` "
+                f"to summarize system health in {lang.upper()} from these live checks: {checks}"
             )
-        )
-        run.status = "COMPLETED"
+            run.status = "WAITING_FOR_USER"
+            run.waiting_instruction = instruction
+            reply_text = (
+                f"Đã thu thập tình trạng của {len(checks)} dịch vụ. Đang chờ **Antigravity AI** "
+                "phân tích và trả lời cho bạn."
+                if lang == "vi"
+                else f"Collected health checks for {len(checks)} service(s). Waiting for **Antigravity AI** "
+                "to synthesize the response."
+            )
+            blocks.append(
+                ContentBlock(
+                    block_type="runtime_waiting",
+                    title="Waiting for Antigravity AI",
+                    data={"run_id": str(run.id), "instruction": instruction, "checks": checks},
+                )
+            )
+        else:
+            reply_text = synthesize_system_health(lang, checks)
+            blocks.append(
+                ContentBlock(
+                    block_type="service_health",
+                    title="System Health Summary",
+                    data={"checks": checks},
+                )
+            )
+            run.status = "COMPLETED"
     elif workflow in ("READ_ONLY_TOOL", "DATABASE_DIAGNOSTIC"):
         target_svc = resolution.extracted_service or "orders-api-sandbox"
         tool_map = {
@@ -534,14 +578,37 @@ async def send_message(
             "summary": summary_str,
         }
         evidence_refs.append(ev_item)
-        reply_text = synthesize_tool_response(
-            lang=lang,
-            intent=resolution.intent,
-            service=target_svc,
-            status=res.status,
-            data=res.data or {},
-            error_msg=res.error.message if res.error else None,
-        )
+        if runtime_mode == "antigravity_interactive":
+            instruction = (
+                f"Use OpsPilot MCP `list_pending_assistant_runs`, inspect collected tool output for `{tool_name}` "
+                f"on `{target_svc}` and user message '{payload.content[:200]}', "
+                f"and call `submit_assistant_response(run_id='{run.id}', content=...)` in {lang.upper()}."
+            )
+            run.status = "WAITING_FOR_USER"
+            run.waiting_instruction = instruction
+            reply_text = (
+                f"Đã thu thập dữ liệu `{tool_name}` cho `{target_svc}` và đang chờ **Antigravity AI** phân tích, tổng hợp câu trả lời qua MCP."
+                if lang == "vi"
+                else f"Collected `{tool_name}` data for `{target_svc}` and waiting for **Antigravity AI** to analyze and respond via MCP."
+            )
+            await _append_event(
+                session,
+                run_id=run.id,
+                workspace_id=conv.workspace_id,
+                seq=seq + 1,
+                event_type="assistant.waiting_for_antigravity",
+                payload={"instruction": instruction, "tool_name": tool_name, "service": target_svc},
+            )
+        else:
+            reply_text = synthesize_tool_response(
+                lang=lang,
+                intent=resolution.intent,
+                service=target_svc,
+                status=res.status,
+                data=res.data or {},
+                error_msg=res.error.message if res.error else None,
+            )
+            run.status = "COMPLETED"
         block_type: Any = (
             "service_health"
             if tool_name == "check_service_health"
@@ -563,7 +630,6 @@ async def send_message(
                 },
             )
         )
-        run.status = "COMPLETED"
     elif workflow == "LANGGRAPH_INVESTIGATION":
         target_svc = resolution.extracted_service or "orders-api-sandbox"
         if conv.active_investigation_id and resolution.intent == "INVESTIGATION_FOLLOWUP":
