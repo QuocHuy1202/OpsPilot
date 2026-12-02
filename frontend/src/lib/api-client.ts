@@ -828,6 +828,18 @@ export const apiClient = {
     request<ObservabilitySummaryResponse>(
       `/api/v1/workspaces/${workspaceId}/observability/summary`,
     ),
+  getEvaluationDatasets: (workspaceId: string) =>
+    request<EvaluationDatasetSummary>(`/api/v1/workspaces/${workspaceId}/evaluations/datasets`),
+  listEvaluationRuns: (workspaceId: string) =>
+    request<EvaluationRunSummary[]>(`/api/v1/workspaces/${workspaceId}/evaluations/runs`),
+  getEvaluationRunCases: (workspaceId: string, runId: string) =>
+    request<Array<Record<string, unknown>>>(
+      `/api/v1/workspaces/${workspaceId}/evaluations/runs/${runId}/cases`,
+    ),
+  getEvaluationComparisons: (workspaceId: string) =>
+    request<EvaluationComparisonResponse>(
+      `/api/v1/workspaces/${workspaceId}/evaluations/comparisons`,
+    ),
 };
 
 export interface DashboardOverview {
@@ -1001,4 +1013,33 @@ export interface ObservabilitySummaryResponse {
     execution_source: string;
     created_at: string;
   }>;
+}
+
+export interface EvaluationDatasetSummary {
+  workspace_id: string;
+  status: "AVAILABLE" | "NOT_RUN";
+  metadata: {
+    version: string;
+    total_cases: number;
+    unique_scenario_families: number;
+    split_counts: Record<string, number>;
+  } | null;
+  families: Record<string, number>;
+}
+
+export interface EvaluationRunSummary {
+  run_id: string;
+  experiment_id: string;
+  execution_mode: string;
+  status: string;
+  total_cases: number;
+  completed_cases: number;
+  limitations: string[];
+}
+
+export interface EvaluationComparisonResponse {
+  workspace_id: string;
+  rows: Array<Record<string, unknown>>;
+  real_llm_status: string;
+  real_embeddings_status: string;
 }

@@ -9,6 +9,7 @@ import { AgentStudioPage } from "./pages/AgentStudioPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { EvaluationPage } from "./pages/EvaluationPage";
 import { IncidentsPage } from "./pages/IncidentsPage";
 import { InvestigationsPage } from "./pages/InvestigationsPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -64,6 +65,7 @@ export default function App() {
                   <Route path="/metrics" element={<ObservabilityPage mode="metrics" />} />
                   <Route path="/traces" element={<ObservabilityPage mode="traces" />} />
                   <Route path="/agent-studio" element={<AgentStudioPage />} />
+                  <Route path="/evaluation" element={<EvaluationPage />} />
                   <Route path="/memory" element={<MemoryPage />} />
                   <Route path="/analytics" element={<AnalyticsPage />} />
                   <Route path="/sandbox" element={<SandboxLabPage />} />

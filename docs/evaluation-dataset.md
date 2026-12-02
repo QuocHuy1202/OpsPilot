@@ -1,23 +1,16 @@
-# Evaluation Dataset & Ground-Truth Isolation (Phase 2)
+# OpsPilot Evaluation Dataset (`v1.0.0`)
 
-## 1. Location & Schema
+## Coverage & Execution Stratification
+Total: **100 cases** across **9 scenario families**, split deterministically **40% / 30% / 30%** (`development`: 40, `validation`: 30, `test`: 30):
+- `database_index_performance`: 20 cases (`1` `live_sandbox`, `19` `telemetry_replay`)
+- `application_bug_regression`: 15 cases (`1` `live_sandbox`, `14` `telemetry_replay`)
+- `connection_pool_exhaustion`: 15 cases (`1` `live_sandbox`, `14` `telemetry_replay`)
+- `dependency_failure`: 15 cases (`1` `live_sandbox`, `14` `telemetry_replay`)
+- `cpu_saturation`: 15 cases (`1` `live_sandbox`, `14` `telemetry_replay`)
+- `concurrent_faults`: 5 cases (`telemetry_replay`)
+- `insufficient_evidence`: 5 cases (`synthetic_fixture`)
+- `healthy_false_alarm`: 5 cases (`synthetic_fixture`)
+- `adversarial_security`: 5 cases (`synthetic_fixture`)
 
-The evaluator-only ground-truth dataset is stored at `fixtures/evaluation/incident_scenarios.json`.
-Each scenario record defines:
-- `scenario_id`, `incident_category`, `affected_service`
-- `ground_truth_root_cause`
-- `expected_evidence_categories`
-- `acceptable_investigation_paths` (supports multiple valid tool sequences)
-- `acceptable_remediation_actions`
-- `reset_validation_criteria`
-
-## 2. Isolation Guarantees
-
-Ground-truth records are **never** exposed to:
-- `orders-api-sandbox` or `inventory-service-sandbox`
-- `sandbox-executor` `/scenarios` catalog
-- Application logs or OpenTelemetry spans
-- Prometheus metric labels
-- Investigation-facing APIs (`/api/v1/workspaces/{id}/sandbox/*` or `/incidents`)
-
-Future Phase 3+ evaluation runners read `fixtures/evaluation/incident_scenarios.json` strictly out-of-band after an investigation run completes.
+## Limitations
+Only 5 primary fault mechanisms execute live against `sandbox-executor`; variant cases are parameterized telemetry replays and edge/adversarial cases are synthetic fixtures. Ground truth is strictly isolated from agent-visible prompts.

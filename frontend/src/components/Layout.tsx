@@ -51,6 +51,7 @@ const NAV_GROUPS = [
     group: "INTELLIGENCE",
     items: [
       { to: "/agent-studio", label: "Agent Studio", icon: Cpu },
+      { to: "/evaluation", label: "Evaluation", icon: FlaskConical },
       { to: "/memory", label: "Memory & Runbooks", icon: Brain },
       { to: "/analytics", label: "Analytics & Cost", icon: Layers },
     ],
