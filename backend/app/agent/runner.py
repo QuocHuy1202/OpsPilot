@@ -18,8 +18,24 @@ from app.agent.graph import (
     unregister_runtime_context,
 )
 from app.agent.llm import LLMGateway
-from app.db.models import AgentRun, Incident, Investigation, InvestigationTaskRecord
-from app.observability.metrics import INVESTIGATION_RUNS_TOTAL
+from app.db.models import (
+    AgentRun,
+    Incident,
+    Investigation,
+    InvestigationTaskRecord,
+    RCAHypothesisEvidenceRecord,
+    RCAHypothesisRecord,
+    RCAReportRecord,
+    RCAReviewRecord,
+)
+from app.observability.metrics import (
+    INVESTIGATION_RUNS_TOTAL,
+    RCA_CONTRADICTIONS_TOTAL,
+    RCA_CRITIC_REVIEWS_TOTAL,
+    RCA_FOLLOW_UPS_TOTAL,
+    RCA_HYPOTHESES_TOTAL,
+    RCA_RUNS_TOTAL,
+)
 from app.services.observability_service import record_audit_log
 
 _TRACER = trace.get_tracer("opspilot.agent.runner")
@@ -199,6 +215,84 @@ async def run_investigation_by_id(
                         evidence_refs=list(finding.get("evidence_refs") or []),
                     )
                 )
+
+            rca_report = final_state.get("rca_report") or {}
+            if rca_report and rca_report.get("report_id"):
+                rca_status = str(final_state.get("rca_status", "INCONCLUSIVE"))
+                conf_level = str(
+                    (final_state.get("confidence_assessment") or {}).get(
+                        "confidence_level", "INSUFFICIENT_EVIDENCE"
+                    )
+                )
+                critic_verdict = str(
+                    (final_state.get("rca_review_result") or {}).get(
+                        "verdict", "INSUFFICIENT_EVIDENCE"
+                    )
+                )
+                session.add(
+                    RCAReportRecord(
+                        investigation_id=inv.id,
+                        workspace_id=inv.workspace_id,
+                        incident_id=inv.incident_id,
+                        report_id=str(rca_report["report_id"]),
+                        report_version=int(rca_report.get("report_version", 1)),
+                        rca_status=rca_status,
+                        confidence_level=conf_level,
+                        critic_verdict=critic_verdict,
+                        executive_summary=str(rca_report.get("executive_summary", "")),
+                        report_json=rca_report,
+                    )
+                )
+                for h in final_state.get("hypotheses") or []:
+                    session.add(
+                        RCAHypothesisRecord(
+                            investigation_id=inv.id,
+                            workspace_id=inv.workspace_id,
+                            hypothesis_id=str(h.get("hypothesis_id", "")),
+                            revision=int(h.get("revision", 1)),
+                            title=str(h.get("title", ""))[:300],
+                            category=str(h.get("category", "unknown"))[:64],
+                            affected_service=str(h.get("affected_service", "unknown"))[:128],
+                            status=str(h.get("status", "INCONCLUSIVE")),
+                            confidence_level=str(h.get("confidence_level", "INSUFFICIENT_EVIDENCE")),
+                            support_score=float(h.get("support_score", 0.0)),
+                            hypothesis_json=h,
+                        )
+                    )
+                for lk in final_state.get("hypothesis_evidence") or []:
+                    session.add(
+                        RCAHypothesisEvidenceRecord(
+                            investigation_id=inv.id,
+                            workspace_id=inv.workspace_id,
+                            hypothesis_id=str(lk.get("hypothesis_id", "")),
+                            evidence_id=str(lk.get("evidence_id", "")),
+                            relationship=str(lk.get("relationship", "NEUTRAL")),
+                            relevance_score=float(lk.get("relevance_score", 0.5)),
+                            quality_score=float(lk.get("quality_score", 0.5)),
+                            explanation=str(lk.get("explanation", "")),
+                        )
+                    )
+                rca_rev = final_state.get("rca_review_result") or {}
+                if rca_rev:
+                    session.add(
+                        RCAReviewRecord(
+                            investigation_id=inv.id,
+                            workspace_id=inv.workspace_id,
+                            verdict=critic_verdict,
+                            review_json=rca_rev,
+                        )
+                    )
+                RCA_RUNS_TOTAL.labels(status=rca_status).inc()
+                RCA_CRITIC_REVIEWS_TOTAL.labels(verdict=critic_verdict).inc()
+                hyps_count = len(final_state.get("hypotheses") or [])
+                if hyps_count:
+                    RCA_HYPOTHESES_TOTAL.inc(hyps_count)
+                fu_count = len(final_state.get("rca_follow_up_requests") or [])
+                if fu_count:
+                    RCA_FOLLOW_UPS_TOTAL.inc(fu_count)
+                cont_count = len(final_state.get("unresolved_contradictions") or [])
+                if cont_count:
+                    RCA_CONTRADICTIONS_TOTAL.inc(cont_count)
 
         now = datetime.now(UTC)
         inv.ended_at = now

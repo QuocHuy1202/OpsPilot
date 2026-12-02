@@ -98,6 +98,33 @@ INVESTIGATION_RUNS_TOTAL = Counter(
     ["status"],
 )
 
+RCA_RUNS_TOTAL = Counter(
+    "opspilot_rca_runs_total",
+    "Total RCA executions by terminal rca_status",
+    ["status"],
+)
+
+RCA_HYPOTHESES_TOTAL = Counter(
+    "opspilot_rca_hypotheses_total",
+    "Total RCA hypotheses generated",
+)
+
+RCA_FOLLOW_UPS_TOTAL = Counter(
+    "opspilot_rca_follow_ups_total",
+    "Total RCA follow-up investigation requests",
+)
+
+RCA_CONTRADICTIONS_TOTAL = Counter(
+    "opspilot_rca_contradictions_total",
+    "Total RCA contradictions detected",
+)
+
+RCA_CRITIC_REVIEWS_TOTAL = Counter(
+    "opspilot_rca_critic_reviews_total",
+    "Total RCA Critic reviews by verdict",
+    ["verdict"],
+)
+
 
 def record_agent_execution_metrics(
     *,

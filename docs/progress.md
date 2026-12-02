@@ -51,3 +51,14 @@
 | Frontend Investigations View | COMPLETED | `InvestigationsPage.tsx` (`/investigations`) + `Investigate` action on `IncidentsPage.tsx` |
 | Automated Tests & Test-Provider Validation | COMPLETED | `28 passed` backend tests, frontend build PASS, `5/5` scenarios `COMPLETED` (`ACCEPT`) via `scripts/validate-multi-agent.py --mode test-provider` |
 | Real LLM Validation (`--mode litellm`) | BLOCKED | `LLM_API_KEY` not configured; no paid external calls made |
+
+## Phase 5: Root Cause Analysis Agent
+| Deliverable | Status | Notes |
+|---|---|---|
+| ADR-0007 & 8th Agent (`root_cause_agent`) | COMPLETED | `docs/adr/0007-root-cause-analysis-agent.md`, `RootCauseAgent` implementing `RootCauseAgentInterface` |
+| RCA Domain (`backend/app/agent/rca/`) | COMPLETED | Typed contracts, hypothesis lifecycle & deduplication, evidence quality & independence grouping, heuristic scoring (`rca-heuristic-v1`), UTC timeline, causal graph validation, deterministic Critic validation, `RootCauseReport` + Phase 6 `RemediationHandoff` |
+| LangGraph RCA & Critic Integration | COMPLETED | `root_cause_analysis` + `rca_critic_review` nodes, bounded Supervisor follow-up loop |
+| DB Migration & REST APIs | COMPLETED | `0005_rca_phase5` (`rca_reports`, `rca_hypotheses`, `rca_hypothesis_evidence`, `rca_reviews`), 7 `/rca*` endpoints |
+| Frontend RCA View | COMPLETED | `InvestigationsPage.tsx` RCA Overview, Hypothesis Ranking, Causal Graph, Evidence Matrix, Critic Review |
+| Automated Tests & Live Validation | COMPLETED | Backend `35 passed`, frontend build PASS, `scripts/validate-rca.py --mode test-provider` |
+| Real LLM RCA Validation (`--mode litellm`) | BLOCKED | `LLM_API_KEY` not configured; autonomous LLM RCA accuracy unverified |

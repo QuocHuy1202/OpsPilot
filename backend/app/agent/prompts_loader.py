@@ -15,6 +15,7 @@ _PROMPT_FILES: dict[AgentId, str] = {
     "code_agent": "code.md",
     "service_agent": "service.md",
     "critic_agent": "critic.md",
+    "root_cause_agent": "root_cause.md",
 }
 
 

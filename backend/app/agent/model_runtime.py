@@ -25,6 +25,8 @@ def resolve_agent_model(agent: AgentDefinition, settings: Settings | None = None
         return cfg.agent_specialist_model
     if agent.model_role == "critic" and cfg.agent_critic_model:
         return cfg.agent_critic_model
+    if agent.model_role == "rca" and cfg.agent_rca_model:
+        return cfg.agent_rca_model
     return cfg.llm_model
 
 
@@ -35,22 +37,67 @@ def _deterministic_supervisor_decision(context: dict[str, Any]) -> SupervisorDec
     symptoms = f"{objective} {incident_ctx.get('description', '')}".lower()
     findings = context.get("findings_summaries") or []
     critic = context.get("critic_findings") or {}
+    rca_status = str(context.get("rca_status", "NOT_STARTED"))
+    rca_review = context.get("rca_review_result") or {}
+    rca_follow_ups = context.get("rca_follow_up_requests") or []
+    rca_iter = int(context.get("rca_iteration_count", 0))
     iteration = int(context.get("iteration_count", 0))
 
-    if critic.get("verdict") == "ACCEPT":
+    if rca_review.get("verdict") == "ACCEPT":
         facts: list[str] = []
         for f in findings:
             facts.extend(f.get("observed_facts") or [])
         return SupervisorDecision(
-            decision="FINALIZE_INVESTIGATION",
-            rationale="Critic accepted collected evidence and observations.",
-            summary=" | ".join(facts[:5]) or "Investigation completed with collected evidence.",
+            decision="FINALIZE_RCA",
+            rationale="Critic accepted collected evidence and Root Cause Analysis report.",
+            summary=" | ".join(facts[:5]) or "Investigation and RCA completed.",
             candidate_explanations=[
                 exp for f in findings for exp in (f.get("candidate_explanations") or [])
             ][:4],
             unresolved_questions=[
                 q for f in findings for q in (f.get("missing_information") or [])
             ][:4],
+        )
+
+    if rca_review.get("verdict") == "INSUFFICIENT_EVIDENCE" and not rca_follow_ups:
+        return SupervisorDecision(
+            decision="FINALIZE_INCONCLUSIVE",
+            rationale="RCA Critic concluded insufficient evidence to isolate a definitive root cause.",
+            summary="Inconclusive RCA: insufficient evidence to select a single root cause.",
+            unresolved_questions=list(rca_review.get("missing_evidence") or [])[:4],
+        )
+
+    if (
+        rca_review.get("verdict") in ("REQUEST_MORE_EVIDENCE", "REQUEST_REVISION")
+        and rca_follow_ups
+        and rca_iter < 2
+    ):
+        follow_up_tasks = [
+            TaskAllocation(
+                assigned_agent_id=str(req.get("requested_agent_id", "log_agent")),
+                objective=str(req.get("investigation_objective", "Collect missing evidence")),
+                priority=int(req.get("priority", 1)),
+                max_tool_calls=int(req.get("max_allocated_budget", 3)),
+            )
+            for req in rca_follow_ups[:2]
+        ]
+        return SupervisorDecision(
+            decision="REQUEST_ADDITIONAL_EVIDENCE",
+            rationale="Dispatching bounded specialist follow-up requested by Root Cause Agent.",
+            plan_steps=[f"{t.assigned_agent_id}: {t.objective}" for t in follow_up_tasks],
+            tasks=follow_up_tasks,
+        )
+
+    if rca_status != "NOT_STARTED" and not rca_review:
+        return SupervisorDecision(
+            decision="REQUEST_RCA_CRITIC_REVIEW",
+            rationale="RCA synthesis completed; requesting Critic Agent RCA validation.",
+        )
+
+    if critic.get("verdict") == "ACCEPT":
+        return SupervisorDecision(
+            decision="RUN_ROOT_CAUSE_ANALYSIS",
+            rationale="Critic accepted collected evidence; invoking Root Cause Agent for synthesis.",
         )
 
     if findings and not critic:

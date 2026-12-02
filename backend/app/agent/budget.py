@@ -28,6 +28,11 @@ class BudgetManager:
     max_total_tokens: int
     max_duration_seconds: int
     max_estimated_cost_usd: float
+    max_rca_rounds: int = 3
+    max_rca_hypotheses: int = 6
+    max_rca_follow_up_tasks: int = 4
+    max_rca_llm_calls: int = 6
+    max_rca_context_tokens: int = 12000
     started_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     deadline: datetime = field(init=False)
 
@@ -42,6 +47,9 @@ class BudgetManager:
     output_tokens: int = 0
     estimated_cost_usd: float = 0.0
     unknown_cost_reported: bool = False
+    rca_rounds: int = 0
+    rca_follow_up_tasks_used: int = 0
+    rca_llm_calls_used: int = 0
     _lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
     def __post_init__(self) -> None:
@@ -60,6 +68,11 @@ class BudgetManager:
             max_total_tokens=cfg.agent_max_total_tokens,
             max_duration_seconds=cfg.agent_max_duration_seconds,
             max_estimated_cost_usd=cfg.agent_max_estimated_cost_usd,
+            max_rca_rounds=cfg.rca_max_rounds,
+            max_rca_hypotheses=cfg.rca_max_hypotheses,
+            max_rca_follow_up_tasks=cfg.rca_max_follow_up_tasks,
+            max_rca_llm_calls=cfg.rca_max_llm_calls,
+            max_rca_context_tokens=cfg.rca_max_context_tokens,
         )
 
     def is_expired(self) -> bool:
@@ -170,6 +183,12 @@ class BudgetManager:
             "estimated_cost_usd": round(self.estimated_cost_usd, 6),
             "max_estimated_cost_usd": self.max_estimated_cost_usd,
             "unknown_cost_reported": self.unknown_cost_reported,
+            "rca_rounds": self.rca_rounds,
+            "max_rca_rounds": self.max_rca_rounds,
+            "rca_follow_up_tasks_used": self.rca_follow_up_tasks_used,
+            "max_rca_follow_up_tasks": self.max_rca_follow_up_tasks,
+            "rca_llm_calls_used": self.rca_llm_calls_used,
+            "max_rca_llm_calls": self.max_rca_llm_calls,
             "deadline_utc": self.deadline.isoformat(),
             "exhausted": self.is_exhausted(),
         }

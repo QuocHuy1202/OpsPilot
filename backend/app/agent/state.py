@@ -108,3 +108,22 @@ class InvestigationState(TypedDict, total=False):
     errors: Annotated[list[str], merge_unique_strings]
     warnings: Annotated[list[str], merge_unique_strings]
     execution_mode: str
+
+    # Root Cause Analysis (Phase 5)
+    hypotheses: list[dict[str, Any]]
+    hypothesis_revisions: list[dict[str, Any]]
+    hypothesis_evidence: list[dict[str, Any]]
+    evidence_quality_assessments: list[dict[str, Any]]
+    hypothesis_scores: list[dict[str, Any]]
+    causal_graph: dict[str, Any]
+    incident_timeline: list[dict[str, Any]]
+    selected_root_causes: list[dict[str, Any]]
+    contributing_factors: list[str]
+    triggering_events: list[str]
+    unresolved_contradictions: list[dict[str, Any]]
+    confidence_assessment: dict[str, Any]
+    rca_status: str
+    rca_iteration_count: int
+    rca_review_result: dict[str, Any]
+    rca_report: dict[str, Any]
+    rca_follow_up_requests: list[dict[str, Any]]

@@ -264,6 +264,118 @@ export interface InvestigationTimelineEvent {
   created_at: string;
 }
 
+export interface RCAHypothesis {
+  hypothesis_id: string;
+  title: string;
+  description: string;
+  category: string;
+  affected_service: string;
+  affected_resource: string;
+  proposed_cause: string;
+  supporting_evidence_ids: string[];
+  opposing_evidence_ids: string[];
+  missing_evidence: string[];
+  causal_explanation: string;
+  confidence_level: string;
+  support_score: number;
+  status: string;
+  revision: number;
+}
+
+export interface RCAHypothesisScore {
+  hypothesis_id: string;
+  weights_version: string;
+  is_calibrated_probability: boolean;
+  disclaimer: string;
+  total_score: number;
+  explanation: string;
+}
+
+export interface RCAEvidenceLink {
+  evidence_id: string;
+  hypothesis_id: string;
+  relationship: string;
+  relevant_observation: string;
+  relevance_score: number;
+  quality_score: number;
+  explanation: string;
+  source_ref: string;
+}
+
+export interface RCACausalGraph {
+  nodes: Array<{
+    node_id: string;
+    node_type: string;
+    title: string;
+    description: string;
+    evidence_refs: string[];
+    confidence_level: string;
+  }>;
+  edges: Array<{
+    source_node_id: string;
+    target_node_id: string;
+    relationship_type: string;
+    explanation: string;
+    confidence_level: string;
+  }>;
+  has_feedback_loop: boolean;
+  validation_errors: string[];
+}
+
+export interface RCATimelineEvent {
+  event_id: string;
+  timestamp_utc: string;
+  event_kind: string;
+  source_service: string;
+  description: string;
+  evidence_refs: string[];
+  timestamp_source: string;
+}
+
+export interface RCAReport {
+  report_id: string;
+  investigation_id: string;
+  incident_id: string;
+  report_version: number;
+  rca_status: string;
+  executive_summary: string;
+  affected_services: string[];
+  observed_symptoms: string[];
+  incident_timeline: RCATimelineEvent[];
+  selected_root_causes: RCAHypothesis[];
+  contributing_factors: string[];
+  triggering_events: string[];
+  causal_explanation: string;
+  causal_graph: RCACausalGraph;
+  supporting_evidence: RCAEvidenceLink[];
+  opposing_evidence: RCAEvidenceLink[];
+  alternative_hypotheses: RCAHypothesis[];
+  hypothesis_ranking: RCAHypothesisScore[];
+  confidence_assessment: {
+    confidence_level: string;
+    limitations: string[];
+    rationale: string;
+  };
+  observed_impact: string[];
+  unresolved_questions: string[];
+  data_limitations: string[];
+  critic_review_status: string;
+  termination_reason: string;
+}
+
+export interface RCAResponse {
+  investigation_id: string;
+  has_rca: boolean;
+  latest_report: RCAReport | null;
+  latest_review: {
+    verdict: string;
+    unsupported_claims: string[];
+    contradictions: string[];
+    missing_evidence: string[];
+    rationale: string;
+  } | null;
+}
+
 const TOKEN_STORAGE_KEY = "opspilot_access_token";
 
 export function getStoredToken(): string | null {
@@ -454,5 +566,11 @@ export const apiClient = {
     request<Investigation>(
       `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/resume`,
       { method: "POST" },
+    ),
+  getInvestigationRca: (workspaceId: string, investigationId: string) =>
+    request<RCAResponse>(`/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/rca`),
+  getInvestigationRcaHypotheses: (workspaceId: string, investigationId: string) =>
+    request<RCAHypothesis[]>(
+      `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/rca/hypotheses`,
     ),
 };

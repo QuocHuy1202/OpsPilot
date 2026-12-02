@@ -56,4 +56,8 @@ def route_after_supervisor_assess(state: InvestigationState) -> str:
         return "supervisor_plan"
     if decision == "REQUEST_CRITIC_REVIEW":
         return "critic_review"
+    if decision == "RUN_ROOT_CAUSE_ANALYSIS":
+        return "root_cause_analysis"
+    if decision == "REQUEST_RCA_CRITIC_REVIEW":
+        return "rca_critic_review"
     return "finalize_investigation"

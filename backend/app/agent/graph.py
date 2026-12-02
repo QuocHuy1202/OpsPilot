@@ -13,16 +13,30 @@ from app.agent.context_builder import build_specialist_context
 from app.agent.contracts import SpecialistAgentId
 from app.agent.evidence import validate_evidence_references
 from app.agent.llm import LLMGateway
+from app.agent.rca.contracts import (
+    ConfidenceAssessment,
+    FollowUpInvestigationRequest,
+    RCACriticVerdict,
+    RootCauseAnalysisRequest,
+    RootCauseAnalysisResult,
+)
+from app.agent.rca.policies import validate_follow_up_request
+from app.agent.rca.report import build_root_cause_report
 from app.agent.registry import get_agent_registry
 from app.agent.routing import route_after_supervisor_assess, route_after_validate_tasks
 from app.agent.state import InvestigationState
 from app.agent.supervisor import run_supervisor_step
 from app.agent.task_manager import create_delegated_tasks
 from app.agent.workers.code_agent import run_code_agent
-from app.agent.workers.critic_agent import run_critic_agent
+from app.agent.workers.critic_agent import run_critic_agent, run_rca_critic_review
 from app.agent.workers.database_agent import run_database_agent
 from app.agent.workers.log_agent import run_log_agent
 from app.agent.workers.metrics_agent import run_metrics_agent
+from app.agent.workers.root_cause_agent import (
+    parse_existing_hypotheses,
+    parse_existing_revisions,
+    run_root_cause_agent,
+)
 from app.agent.workers.service_agent import run_service_agent
 from app.tools.contracts import ExecutionContext
 
@@ -143,8 +157,11 @@ async def validate_tasks_node(state: InvestigationState) -> dict[str, Any]:
         "STOP_CANCELLED",
         "STOP_BUDGET_EXCEEDED",
         "FINALIZE_INVESTIGATION",
+        "FINALIZE_RCA",
         "FINALIZE_INCONCLUSIVE",
         "REQUEST_CRITIC_REVIEW",
+        "RUN_ROOT_CAUSE_ANALYSIS",
+        "REQUEST_RCA_CRITIC_REVIEW",
     ):
         return {"pending_tasks": []}
 
@@ -257,11 +274,17 @@ async def run_specialist_node(payload: dict[str, Any]) -> dict[str, Any]:
 async def merge_findings_node(state: InvestigationState) -> dict[str, Any]:
     """Clear active/pending queues after fan-in merge and refresh budget snapshot."""
     rt = _get_runtime(state)
-    return {
+    decision_type = str((state.get("last_supervisor_decision") or {}).get("decision", ""))
+    updates: dict[str, Any] = {
         "pending_tasks": [],
         "active_tasks": [],
         "remaining_budget": rt.budget.snapshot(),
     }
+    if decision_type == "REQUEST_ADDITIONAL_EVIDENCE":
+        # Clear stale RCA review/follow-up state so Supervisor triggers fresh RCA synthesis
+        updates["rca_review_result"] = {}
+        updates["rca_follow_up_requests"] = []
+    return updates
 
 
 async def validate_evidence_node(state: InvestigationState) -> dict[str, Any]:
@@ -332,6 +355,182 @@ async def critic_review_node(state: InvestigationState) -> dict[str, Any]:
     }
 
 
+async def root_cause_analysis_node(state: InvestigationState) -> dict[str, Any]:
+    """Execute Root Cause Agent to synthesize hypotheses, scores, and causal graph."""
+    rt = _get_runtime(state)
+    if await rt.is_cancelling():
+        return {"cancellation_requested": True, "rca_status": "CANCELLED"}
+
+    rca_iter = int(state.get("rca_iteration_count") or 0) + 1
+    await rt.emit_event("rca.started", {"rca_iteration": rca_iter})
+
+    existing_hyps = parse_existing_hypotheses(list(state.get("hypotheses") or []))
+    existing_revs = parse_existing_revisions(list(state.get("hypothesis_revisions") or []))
+
+    req = RootCauseAnalysisRequest(
+        investigation_id=UUID(state["investigation_id"]),
+        incident_id=UUID(state["incident_id"]),
+        workspace_id=UUID(state["workspace_id"]),
+        objective=str(state.get("investigation_objective", "")),
+        incident_context=dict(state.get("incident_context") or {}),
+        specialist_findings=list(state.get("agent_findings") or []),
+        evidence_records=list(state.get("evidence_records") or []),
+        existing_hypotheses=existing_hyps,
+        existing_revisions=existing_revs,
+        candidate_explanations=list(state.get("candidate_explanations") or []),
+        rca_iteration=rca_iter,
+        execution_mode=str(state.get("execution_mode", "deterministic_test")),
+    )
+    result = await run_root_cause_agent(request=req, budget=rt.budget, gateway=rt.gateway)
+
+    # Validate any follow-up requests against policies and budget
+    registry = get_agent_registry()
+    existing_objs = {
+        f"{t.get('assigned_agent_id')}:{' '.join(str(t.get('objective', '')).lower().split())}"
+        for t in (state.get("completed_tasks") or [])
+    }
+    valid_follow_ups: list[FollowUpInvestigationRequest] = []
+    for fu in result.follow_up_requests:
+        ok, _reason = validate_follow_up_request(
+            req=fu,
+            registry=registry,
+            budget=rt.budget,
+            existing_objectives=existing_objs,
+        )
+        if ok:
+            valid_follow_ups.append(fu)
+            rt.budget.rca_follow_up_tasks_used += 1
+            await rt.emit_event(
+                "rca.follow_up.requested",
+                {
+                    "request_id": fu.request_id,
+                    "requested_agent_id": fu.requested_agent_id,
+                    "hypothesis_id": fu.related_hypothesis_id,
+                },
+            )
+
+    for h in result.hypotheses[:3]:
+        ev_type = "rca.hypothesis.created" if h.revision == 1 else "rca.hypothesis.updated"
+        await rt.emit_event(
+            ev_type,
+            {
+                "hypothesis_id": h.hypothesis_id,
+                "title": h.title,
+                "status": h.status,
+                "support_score": h.support_score,
+            },
+        )
+    await rt.emit_event(
+        "rca.evidence.assessed",
+        {
+            "assessed_count": len(result.evidence_quality_assessments),
+            "link_count": len(result.hypothesis_evidence),
+        },
+    )
+    await rt.emit_event(
+        "rca.hypotheses.ranked",
+        {
+            "hypothesis_count": len(result.hypotheses),
+            "top_score": result.hypothesis_scores[0].total_score if result.hypothesis_scores else 0.0,
+            "confidence_level": result.confidence_assessment.confidence_level,
+        },
+    )
+    if result.unresolved_contradictions:
+        await rt.emit_event(
+            "rca.contradiction.detected",
+            {"count": len(result.unresolved_contradictions)},
+        )
+    await rt.emit_event(
+        "rca.causal_graph.updated",
+        {
+            "nodes": len(result.causal_graph.nodes),
+            "edges": len(result.causal_graph.edges),
+            "has_feedback_loop": result.causal_graph.has_feedback_loop,
+        },
+    )
+
+    return {
+        "hypotheses": [h.model_dump(mode="json") for h in result.hypotheses],
+        "hypothesis_revisions": [r.model_dump(mode="json") for r in result.hypothesis_revisions],
+        "hypothesis_evidence": [e.model_dump(mode="json") for e in result.hypothesis_evidence],
+        "evidence_quality_assessments": [
+            q.model_dump(mode="json") for q in result.evidence_quality_assessments
+        ],
+        "hypothesis_scores": [s.model_dump(mode="json") for s in result.hypothesis_scores],
+        "causal_graph": result.causal_graph.model_dump(mode="json"),
+        "incident_timeline": [t.model_dump(mode="json") for t in result.incident_timeline],
+        "selected_root_causes": [h.model_dump(mode="json") for h in result.selected_root_causes],
+        "contributing_factors": result.contributing_factors,
+        "triggering_events": result.triggering_events,
+        "unresolved_contradictions": [
+            c.model_dump(mode="json") for c in result.unresolved_contradictions
+        ],
+        "confidence_assessment": result.confidence_assessment.model_dump(mode="json"),
+        "rca_status": result.rca_status,
+        "rca_iteration_count": rca_iter,
+        "rca_review_result": {},
+        "rca_follow_up_requests": [f.model_dump(mode="json") for f in valid_follow_ups],
+        "llm_call_count": result.llm_calls_used,
+        "token_usage": {
+            "input_tokens": result.input_tokens,
+            "output_tokens": result.output_tokens,
+            "total_tokens": result.input_tokens + result.output_tokens,
+        },
+        "estimated_cost": result.estimated_cost_usd,
+        "warnings": result.warnings,
+        "remaining_budget": rt.budget.snapshot(),
+    }
+
+
+async def rca_critic_review_node(state: InvestigationState) -> dict[str, Any]:
+    """Execute Critic Agent review of the synthesized RCA result."""
+    rt = _get_runtime(state)
+    if await rt.is_cancelling():
+        return {"cancellation_requested": True}
+
+    await rt.emit_event("rca.review.started", {"rca_iteration": state.get("rca_iteration_count", 1)})
+
+    rca_res = RootCauseAnalysisResult(
+        rca_status=state.get("rca_status", "INCONCLUSIVE"),
+        hypotheses=parse_existing_hypotheses(list(state.get("hypotheses") or [])),
+        hypothesis_revisions=parse_existing_revisions(list(state.get("hypothesis_revisions") or [])),
+        hypothesis_evidence=[
+            item
+            for item in (
+                __import__("app.agent.rca.contracts", fromlist=["HypothesisEvidence"]).HypothesisEvidence.model_validate(e)
+                for e in (state.get("hypothesis_evidence") or [])
+            )
+        ],
+        causal_graph=__import__("app.agent.rca.contracts", fromlist=["CausalGraph"]).CausalGraph.model_validate(
+            state.get("causal_graph") or {}
+        ),
+        selected_root_causes=parse_existing_hypotheses(list(state.get("selected_root_causes") or [])),
+        confidence_assessment=ConfidenceAssessment.model_validate(
+            state.get("confidence_assessment")
+            or {"confidence_level": "INSUFFICIENT_EVIDENCE"}
+        ),
+        follow_up_requests=[
+            FollowUpInvestigationRequest.model_validate(f)
+            for f in (state.get("rca_follow_up_requests") or [])
+        ],
+    )
+    review = await run_rca_critic_review(
+        rca_result=rca_res,
+        evidence_records=list(state.get("evidence_records") or []),
+        budget=rt.budget,
+        mode=str(state.get("execution_mode", "deterministic_test")),
+        gateway=rt.gateway,
+    )
+    await rt.emit_event(
+        "rca.review.completed",
+        {"verdict": review.verdict, "rationale": review.rationale},
+    )
+    return {
+        "rca_review_result": review.model_dump(mode="json"),
+        "remaining_budget": rt.budget.snapshot(),
+    }
+
+
 async def finalize_investigation_node(state: InvestigationState) -> dict[str, Any]:
     """Compute final investigation status and concise evidence-backed summary."""
     rt = _get_runtime(state)
@@ -340,20 +539,101 @@ async def finalize_investigation_node(state: InvestigationState) -> dict[str, An
 
     if state.get("cancellation_requested") or decision_type == "STOP_CANCELLED":
         status = "CANCELLED"
+        rca_status = "CANCELLED"
         summary = "Investigation cancelled; partial evidence preserved."
     elif decision_type == "STOP_BUDGET_EXCEEDED" or rt.budget.is_exhausted():
         status = "BUDGET_EXCEEDED"
+        rca_status = "BUDGET_EXCEEDED"
         summary = decision_dict.get("summary") or "Budget exhausted; partial evidence preserved."
     elif decision_type == "FINALIZE_INCONCLUSIVE" or not state.get("evidence_records"):
         status = "INCONCLUSIVE"
+        rca_status = "INCONCLUSIVE"
         summary = decision_dict.get("summary") or "Insufficient evidence to conclude."
     else:
         status = "COMPLETED"
+        review_verdict = str((state.get("rca_review_result") or {}).get("verdict", ""))
+        rca_status = "COMPLETED" if review_verdict == "ACCEPT" and state.get("selected_root_causes") else "INCONCLUSIVE"
         summary = decision_dict.get("summary") or "Investigation completed with collected evidence."
+
+    # Build immutable RootCauseReport snapshot when RCA ran or terminated
+    from app.agent.rca.contracts import (
+        CausalGraph,
+        Contradiction,
+        EvidenceQualityAssessment,
+        HypothesisEvidence,
+        HypothesisScore,
+        TimelineEvent,
+    )
+
+    conf_raw = state.get("confidence_assessment") or {"confidence_level": "INSUFFICIENT_EVIDENCE"}
+    rca_res_obj = RootCauseAnalysisResult(
+        rca_status=rca_status,
+        hypotheses=parse_existing_hypotheses(list(state.get("hypotheses") or [])),
+        hypothesis_revisions=parse_existing_revisions(list(state.get("hypothesis_revisions") or [])),
+        hypothesis_evidence=[
+            HypothesisEvidence.model_validate(e) for e in (state.get("hypothesis_evidence") or [])
+        ],
+        evidence_quality_assessments=[
+            EvidenceQualityAssessment.model_validate(q)
+            for q in (state.get("evidence_quality_assessments") or [])
+        ],
+        hypothesis_scores=[
+            HypothesisScore.model_validate(s) for s in (state.get("hypothesis_scores") or [])
+        ],
+        causal_graph=CausalGraph.model_validate(state.get("causal_graph") or {}),
+        incident_timeline=[
+            TimelineEvent.model_validate(t) for t in (state.get("incident_timeline") or [])
+        ],
+        selected_root_causes=parse_existing_hypotheses(list(state.get("selected_root_causes") or [])),
+        contributing_factors=list(state.get("contributing_factors") or []),
+        triggering_events=list(state.get("triggering_events") or []),
+        unresolved_contradictions=[
+            Contradiction.model_validate(c)
+            for c in (state.get("unresolved_contradictions") or [])
+        ],
+        confidence_assessment=ConfidenceAssessment.model_validate(conf_raw),
+        follow_up_requests=[
+            FollowUpInvestigationRequest.model_validate(f)
+            for f in (state.get("rca_follow_up_requests") or [])
+        ],
+    )
+    critic_verdict: RCACriticVerdict = str(
+        (state.get("rca_review_result") or {}).get("verdict", "INSUFFICIENT_EVIDENCE")
+    )  # type: ignore[assignment]
+    duration_sec = (rt.budget.deadline - rt.budget.started_at).total_seconds()
+    report_obj = build_root_cause_report(
+        investigation_id=str(state.get("investigation_id", "")),
+        incident_id=str(state.get("incident_id", "")),
+        report_version=max(1, int(state.get("rca_iteration_count") or 1)),
+        incident_context=dict(state.get("incident_context") or {}),
+        rca_result=rca_res_obj,
+        critic_verdict=critic_verdict,
+        duration_seconds=max(0.0, duration_sec),
+        tool_usage=int(state.get("tool_call_count") or 0),
+        token_usage=dict(state.get("token_usage") or {}),
+        estimated_cost_usd=float(state.get("estimated_cost") or 0.0),
+        termination_reason=str(decision_dict.get("rationale") or summary),
+    )
+
+    rca_ev = (
+        "rca.completed"
+        if rca_status == "COMPLETED"
+        else ("rca.inconclusive" if rca_status == "INCONCLUSIVE" else "rca.failed")
+    )
+    await rt.emit_event(
+        rca_ev,
+        {
+            "rca_status": rca_status,
+            "report_id": report_obj.report_id,
+            "confidence_level": report_obj.confidence_assessment.confidence_level,
+        },
+    )
 
     return {
         "investigation_status": status,
         "investigation_summary": summary,
+        "rca_status": rca_status,
+        "rca_report": report_obj.model_dump(mode="json"),
         "remaining_budget": rt.budget.snapshot(),
     }
 
@@ -392,6 +672,8 @@ def build_investigation_graph(*, checkpointer: Any = None) -> Any:
     builder.add_node("validate_evidence", validate_evidence_node)
     builder.add_node("supervisor_assess", supervisor_assess_node)
     builder.add_node("critic_review", critic_review_node)
+    builder.add_node("root_cause_analysis", root_cause_analysis_node)
+    builder.add_node("rca_critic_review", rca_critic_review_node)
     builder.add_node("finalize_investigation", finalize_investigation_node)
     builder.add_node("persist_results", persist_results_node)
 
@@ -409,10 +691,14 @@ def build_investigation_graph(*, checkpointer: Any = None) -> Any:
         {
             "supervisor_plan": "supervisor_plan",
             "critic_review": "critic_review",
+            "root_cause_analysis": "root_cause_analysis",
+            "rca_critic_review": "rca_critic_review",
             "finalize_investigation": "finalize_investigation",
         },
     )
     builder.add_edge("critic_review", "supervisor_assess")
+    builder.add_edge("root_cause_analysis", "supervisor_assess")
+    builder.add_edge("rca_critic_review", "supervisor_assess")
     builder.add_edge("finalize_investigation", "persist_results")
     builder.add_edge("persist_results", END)
 
