@@ -349,8 +349,17 @@ async def run_specialist_node(payload: dict[str, Any]) -> dict[str, Any]:
                     {"task_id": task["task_id"], "agent_id": agent_id, "mode": mode},
                 )
                 interrupt({"waiting_for_external_task": task["task_id"], "agent_id": agent_id})
-                # Reload after resume
-                await session.refresh(existing_task)
+                # Re-query after resume to avoid detached-instance refresh errors
+                reloaded = (
+                    await session.execute(
+                        select(InvestigationTaskRecord).where(
+                            InvestigationTaskRecord.investigation_id == inv_uuid,
+                            InvestigationTaskRecord.task_id == task["task_id"],
+                        )
+                    )
+                ).scalar_one_or_none()
+                if reloaded is not None:
+                    existing_task = reloaded
 
             fj = dict(existing_task.findings_json or {})
             output = SpecialistOutput(

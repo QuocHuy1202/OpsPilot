@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { ErrorState, LoadingState } from "../components/StateViews";
-import { apiClient } from "../lib/api-client";
+import { apiClient, type OptimizationPolicyConfig } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
 
 const STATUS_BADGE: Record<string, string> = {
@@ -21,6 +22,8 @@ const STATUS_BADGE: Record<string, string> = {
 
 export function SettingsPage() {
   const { activeWorkspaceId } = useAuth();
+  const queryClient = useQueryClient();
+  const [optError, setOptError] = useState<string | null>(null);
 
   const settingsQuery = useQuery({
     queryKey: ["policy-settings"],
@@ -31,6 +34,22 @@ export function SettingsPage() {
     queryKey: ["workspace-runtimes", activeWorkspaceId],
     queryFn: () => apiClient.listRuntimes(activeWorkspaceId!),
     enabled: Boolean(activeWorkspaceId),
+  });
+
+  const optPolicyQuery = useQuery({
+    queryKey: ["optimization-policy", activeWorkspaceId],
+    queryFn: () => apiClient.getOptimizationPolicy(activeWorkspaceId!),
+    enabled: Boolean(activeWorkspaceId),
+  });
+
+  const updateOptMutation = useMutation({
+    mutationFn: (nextPolicy: OptimizationPolicyConfig) =>
+      apiClient.updateOptimizationPolicy(activeWorkspaceId!, nextPolicy),
+    onSuccess: () => {
+      setOptError(null);
+      void queryClient.invalidateQueries({ queryKey: ["optimization-policy", activeWorkspaceId] });
+    },
+    onError: (err) => setOptError(err instanceof Error ? err.message : "Failed to update policy"),
   });
 
   if (settingsQuery.isLoading) {
@@ -102,6 +121,59 @@ export function SettingsPage() {
                 )}
               </div>
             ))}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <h2 className="text-sm font-semibold">Multi-Agent Optimization Policy (Phase 12)</h2>
+        {optError && (
+          <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2 text-xs text-rose-200">
+            {optError}
+          </div>
+        )}
+        {optPolicyQuery.data && (
+          <div className="opspilot-card rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-slate-400">Policy Mode:</span>
+                {(["baseline", "optimized", "experimental"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    disabled={updateOptMutation.isPending}
+                    onClick={() =>
+                      updateOptMutation.mutate({
+                        ...optPolicyQuery.data!,
+                        mode: m,
+                        adaptive_routing_enabled: m !== "baseline",
+                        task_deduplication_enabled: m !== "baseline",
+                        evidence_caching_enabled: m !== "baseline",
+                        context_compression_enabled: m !== "baseline",
+                        early_stopping_enabled: m !== "baseline",
+                      })
+                    }
+                    className={`rounded-md px-2.5 py-1 font-medium ${
+                      optPolicyQuery.data!.mode === m
+                        ? "bg-emerald-500 text-slate-950"
+                        : "bg-slate-800 text-slate-300"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+              <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">
+                Safety Controls Locked: {String(optPolicyQuery.data.safety_controls_locked)}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px] text-slate-300">
+              <div>Routing: {String(optPolicyQuery.data.adaptive_routing_enabled)}</div>
+              <div>Dedup: {String(optPolicyQuery.data.task_deduplication_enabled)}</div>
+              <div>Cache: {String(optPolicyQuery.data.evidence_caching_enabled)}</div>
+              <div>Compress: {String(optPolicyQuery.data.context_compression_enabled)}</div>
+              <div>Early Stop: {String(optPolicyQuery.data.early_stopping_enabled)}</div>
+            </div>
           </div>
         )}
       </div>

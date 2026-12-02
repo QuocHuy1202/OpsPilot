@@ -115,6 +115,16 @@
 | Security & Resume Regression Tests | COMPLETED | `test_phase11_1_langgraph_resume_and_security.py` (dynamic interrupt/resume, cross-workspace, impersonation, stale version, lease expiry) |
 | Real `INC-001` Antigravity Pilot | NOT_RUN | Awaiting user MCP connection & quota authorization; unattended `agy`/`codex` CLIs `NOT_INSTALLED` |
 
+## Phase 12: Advanced Multi-Agent Optimization
+| Deliverable | Status | Notes |
+|---|---|---|
+| ADR-0015 & Optimization Docs | COMPLETED | `docs/adr/0015-multi-agent-optimization.md`, `docs/multi-agent-optimization.md`, `docs/optimization-evaluation.md` |
+| Optimization Core (`backend/app/agent/optimization/`) | COMPLETED | Complexity assessment, adaptive routing, DAG validation, task dedup, bounded `ToolResultCache`, context compression, early stopping, agent contributions |
+| Optimization REST API & UI | COMPLETED | `/optimization/policy` (`approver`/`admin` RBAC, `safety_controls_locked=True`), `/investigations/{id}/optimization`, `SettingsPage.tsx` |
+| `OPT-01`..`OPT-07` Deterministic Benchmark | COMPLETED | `validation` split (`34` cases): `-59.31%` specialists, `-88.77%` tool calls, `-29.59%` median context bytes (`Top-1`: `1.0` -> `0.8` trade-off documented) |
+| Automated Tests & Live Validation | COMPLETED | `test_phase12_optimization.py`, `scripts/validate-optimization.py`, `scripts/benchmark-optimization.py` |
+| Real-Model Optimization Benchmark | NOT_RUN / BLOCKED | `LLM_API_KEY` not configured; real Antigravity `INC-001` pilot awaiting user MCP connection & quota authorization |
+
 ## Phase 5: Root Cause Analysis Agent
 | Deliverable | Status | Notes |
 |---|---|---|
@@ -200,3 +210,13 @@
 | Unified Windows Startup Scripts | COMPLETED | `scripts/start-opspilot.ps1`, `scripts/stop-opspilot.ps1`, `scripts/status-opspilot.ps1` |
 | Security & Resume Regression Tests | COMPLETED | `test_phase11_1_langgraph_resume_and_security.py` (dynamic interrupt/resume, cross-workspace, impersonation, stale version, lease expiry) |
 | Real `INC-001` Antigravity Pilot | NOT_RUN | Awaiting user MCP connection & quota authorization; unattended `agy`/`codex` CLIs `NOT_INSTALLED` |
+
+## Phase 12: Advanced Multi-Agent Optimization
+| Deliverable | Status | Notes |
+|---|---|---|
+| ADR-0015 & Optimization Docs | COMPLETED | `docs/adr/0015-multi-agent-optimization.md`, `docs/multi-agent-optimization.md`, `docs/optimization-evaluation.md` |
+| Optimization Core (`backend/app/agent/optimization/`) | COMPLETED | Complexity assessment, adaptive routing, DAG validation, task dedup, bounded `ToolResultCache`, context compression, early stopping, agent contributions |
+| Optimization REST API & UI | COMPLETED | `/optimization/policy` (`approver`/`admin` RBAC, `safety_controls_locked=True`), `/investigations/{id}/optimization`, `SettingsPage.tsx` |
+| `OPT-01`..`OPT-07` Deterministic Benchmark | COMPLETED | `validation` split (`34` cases): `-59.31%` specialists, `-88.77%` tool calls, `-29.59%` median context bytes (`Top-1`: `1.0` -> `0.8` trade-off documented) |
+| Automated Tests & Live Validation | COMPLETED | `test_phase12_optimization.py`, `scripts/validate-optimization.py`, `scripts/benchmark-optimization.py` |
+| Real-Model Optimization Benchmark | NOT_RUN / BLOCKED | `LLM_API_KEY` not configured; real Antigravity `INC-001` pilot awaiting user MCP connection & quota authorization |
