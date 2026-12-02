@@ -14,6 +14,7 @@ AgentId = Literal[
     "code_agent",
     "service_agent",
     "critic_agent",
+    "root_cause_agent",
 ]
 
 SpecialistAgentId = Literal[
@@ -52,6 +53,9 @@ SupervisorDecisionType = Literal[
     "REPLAN",
     "REQUEST_ADDITIONAL_EVIDENCE",
     "REQUEST_CRITIC_REVIEW",
+    "RUN_ROOT_CAUSE_ANALYSIS",
+    "REQUEST_RCA_CRITIC_REVIEW",
+    "FINALIZE_RCA",
     "FINALIZE_INVESTIGATION",
     "FINALIZE_INCONCLUSIVE",
     "STOP_BUDGET_EXCEEDED",
@@ -166,7 +170,7 @@ class AgentDefinition(BaseModel):
     responsibilities: list[str]
     allowed_tools: tuple[str, ...]
     required_permissions: tuple[str, ...]
-    model_role: Literal["supervisor", "specialist", "critic"]
+    model_role: Literal["supervisor", "specialist", "critic", "rca"]
     max_tool_calls: int
     max_llm_calls: int
     max_duration_seconds: int

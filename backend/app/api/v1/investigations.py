@@ -22,6 +22,10 @@ from app.db.models import (
     Investigation,
     InvestigationEvent,
     InvestigationTaskRecord,
+    RCAHypothesisEvidenceRecord,
+    RCAHypothesisRecord,
+    RCAReportRecord,
+    RCAReviewRecord,
     WorkspaceMember,
 )
 from app.db.session import get_db_session, get_session_factory
@@ -534,3 +538,264 @@ async def resume_investigation(
     await session.commit()
     await enqueue_investigation(inv.id)
     return _to_inv_out(inv)
+
+
+@router.get("/investigations/{investigation_id}/rca", response_model=dict[str, Any])
+async def get_investigation_rca(
+    workspace_id: UUID,
+    investigation_id: UUID,
+    _member: Annotated[
+        WorkspaceMember,
+        Depends(require_workspace_role("viewer", "investigator", "approver", "admin")),
+    ],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
+    """Return latest RCA summary, report, and Critic review for an investigation."""
+    await _get_scoped_investigation(session, workspace_id, investigation_id)
+    report_row = (
+        (
+            await session.execute(
+                select(RCAReportRecord)
+                .where(
+                    RCAReportRecord.investigation_id == investigation_id,
+                    RCAReportRecord.workspace_id == workspace_id,
+                )
+                .order_by(RCAReportRecord.report_version.desc(), RCAReportRecord.created_at.desc())
+            )
+        )
+        .scalars()
+        .first()
+    )
+    review_row = (
+        (
+            await session.execute(
+                select(RCAReviewRecord)
+                .where(
+                    RCAReviewRecord.investigation_id == investigation_id,
+                    RCAReviewRecord.workspace_id == workspace_id,
+                )
+                .order_by(RCAReviewRecord.created_at.desc())
+            )
+        )
+        .scalars()
+        .first()
+    )
+    return {
+        "investigation_id": str(investigation_id),
+        "has_rca": report_row is not None,
+        "latest_report": report_row.report_json if report_row else None,
+        "latest_review": review_row.review_json if review_row else None,
+    }
+
+
+@router.get(
+    "/investigations/{investigation_id}/rca/hypotheses", response_model=list[dict[str, Any]]
+)
+async def list_rca_hypotheses(
+    workspace_id: UUID,
+    investigation_id: UUID,
+    _member: Annotated[
+        WorkspaceMember,
+        Depends(require_workspace_role("viewer", "investigator", "approver", "admin")),
+    ],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> list[dict[str, Any]]:
+    """List ranked RCA hypotheses for an investigation."""
+    await _get_scoped_investigation(session, workspace_id, investigation_id)
+    rows = (
+        (
+            await session.execute(
+                select(RCAHypothesisRecord)
+                .where(
+                    RCAHypothesisRecord.investigation_id == investigation_id,
+                    RCAHypothesisRecord.workspace_id == workspace_id,
+                )
+                .order_by(RCAHypothesisRecord.support_score.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return [r.hypothesis_json for r in rows]
+
+
+@router.get(
+    "/investigations/{investigation_id}/rca/hypotheses/{hypothesis_id}",
+    response_model=dict[str, Any],
+)
+async def get_rca_hypothesis_detail(
+    workspace_id: UUID,
+    investigation_id: UUID,
+    hypothesis_id: str,
+    _member: Annotated[
+        WorkspaceMember,
+        Depends(require_workspace_role("viewer", "investigator", "approver", "admin")),
+    ],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
+    """Get a single RCA hypothesis and its mapped evidence links."""
+    await _get_scoped_investigation(session, workspace_id, investigation_id)
+    hyp_row = (
+        (
+            await session.execute(
+                select(RCAHypothesisRecord)
+                .where(
+                    RCAHypothesisRecord.investigation_id == investigation_id,
+                    RCAHypothesisRecord.workspace_id == workspace_id,
+                    RCAHypothesisRecord.hypothesis_id == hypothesis_id,
+                )
+                .order_by(RCAHypothesisRecord.revision.desc())
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if hyp_row is None:
+        raise NotFoundError("RCA hypothesis not found")
+    ev_rows = (
+        (
+            await session.execute(
+                select(RCAHypothesisEvidenceRecord).where(
+                    RCAHypothesisEvidenceRecord.investigation_id == investigation_id,
+                    RCAHypothesisEvidenceRecord.workspace_id == workspace_id,
+                    RCAHypothesisEvidenceRecord.hypothesis_id == hypothesis_id,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return {
+        "hypothesis": hyp_row.hypothesis_json,
+        "evidence_links": [
+            {
+                "evidence_id": e.evidence_id,
+                "relationship": e.relationship,
+                "relevance_score": e.relevance_score,
+                "quality_score": e.quality_score,
+                "explanation": e.explanation,
+            }
+            for e in ev_rows
+        ],
+    }
+
+
+@router.get("/investigations/{investigation_id}/rca/causal-graph", response_model=dict[str, Any])
+async def get_rca_causal_graph(
+    workspace_id: UUID,
+    investigation_id: UUID,
+    _member: Annotated[
+        WorkspaceMember,
+        Depends(require_workspace_role("viewer", "investigator", "approver", "admin")),
+    ],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
+    """Return the validated causal graph from the latest RCA report."""
+    await _get_scoped_investigation(session, workspace_id, investigation_id)
+    report_row = (
+        (
+            await session.execute(
+                select(RCAReportRecord)
+                .where(
+                    RCAReportRecord.investigation_id == investigation_id,
+                    RCAReportRecord.workspace_id == workspace_id,
+                )
+                .order_by(RCAReportRecord.report_version.desc())
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if report_row is None:
+        return {"nodes": [], "edges": [], "has_feedback_loop": False, "validation_errors": []}
+    return dict(report_row.report_json.get("causal_graph") or {})
+
+
+@router.get("/investigations/{investigation_id}/rca/timeline", response_model=list[dict[str, Any]])
+async def get_rca_timeline(
+    workspace_id: UUID,
+    investigation_id: UUID,
+    _member: Annotated[
+        WorkspaceMember,
+        Depends(require_workspace_role("viewer", "investigator", "approver", "admin")),
+    ],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> list[dict[str, Any]]:
+    """Return the normalized UTC incident timeline from the latest RCA report."""
+    await _get_scoped_investigation(session, workspace_id, investigation_id)
+    report_row = (
+        (
+            await session.execute(
+                select(RCAReportRecord)
+                .where(
+                    RCAReportRecord.investigation_id == investigation_id,
+                    RCAReportRecord.workspace_id == workspace_id,
+                )
+                .order_by(RCAReportRecord.report_version.desc())
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if report_row is None:
+        return []
+    return list(report_row.report_json.get("incident_timeline") or [])
+
+
+@router.get("/investigations/{investigation_id}/rca/reports", response_model=list[dict[str, Any]])
+async def list_rca_reports(
+    workspace_id: UUID,
+    investigation_id: UUID,
+    _member: Annotated[
+        WorkspaceMember,
+        Depends(require_workspace_role("viewer", "investigator", "approver", "admin")),
+    ],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> list[dict[str, Any]]:
+    """List immutable persisted RCA reports for an investigation."""
+    await _get_scoped_investigation(session, workspace_id, investigation_id)
+    rows = (
+        (
+            await session.execute(
+                select(RCAReportRecord)
+                .where(
+                    RCAReportRecord.investigation_id == investigation_id,
+                    RCAReportRecord.workspace_id == workspace_id,
+                )
+                .order_by(RCAReportRecord.report_version.desc(), RCAReportRecord.created_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return [r.report_json for r in rows]
+
+
+@router.get(
+    "/investigations/{investigation_id}/rca/reports/{report_id}",
+    response_model=dict[str, Any],
+)
+async def get_rca_report_detail(
+    workspace_id: UUID,
+    investigation_id: UUID,
+    report_id: str,
+    _member: Annotated[
+        WorkspaceMember,
+        Depends(require_workspace_role("viewer", "investigator", "approver", "admin")),
+    ],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
+    """Return a specific immutable RCA report snapshot."""
+    await _get_scoped_investigation(session, workspace_id, investigation_id)
+    row = (
+        await session.execute(
+            select(RCAReportRecord).where(
+                RCAReportRecord.investigation_id == investigation_id,
+                RCAReportRecord.workspace_id == workspace_id,
+                RCAReportRecord.report_id == report_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise NotFoundError("RCA report not found")
+    return dict(row.report_json)

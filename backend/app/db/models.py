@@ -460,3 +460,117 @@ class InvestigationEvent(Base, UUIDPrimaryKeyMixin):
         default=utc_now,
         nullable=False,
     )
+
+
+class RCAReportRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Persisted immutable Root Cause Analysis report snapshot (Phase 5)."""
+
+    __tablename__ = "rca_reports"
+
+    investigation_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("investigations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    incident_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    report_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    report_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    rca_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    confidence_level: Mapped[str] = mapped_column(String(32), nullable=False)
+    critic_verdict: Mapped[str] = mapped_column(String(32), nullable=False)
+    executive_summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    report_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class RCAHypothesisRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Persisted RCA hypothesis and version history."""
+
+    __tablename__ = "rca_hypotheses"
+
+    investigation_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("investigations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    hypothesis_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    category: Mapped[str] = mapped_column(String(64), nullable=False)
+    affected_service: Mapped[str] = mapped_column(String(128), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    confidence_level: Mapped[str] = mapped_column(String(32), nullable=False)
+    support_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    hypothesis_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class RCAHypothesisEvidenceRecord(Base, UUIDPrimaryKeyMixin):
+    """Persisted mapping between an RCA hypothesis and an evidence record."""
+
+    __tablename__ = "rca_hypothesis_evidence"
+
+    investigation_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("investigations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    hypothesis_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    evidence_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    relationship: Mapped[str] = mapped_column(String(32), nullable=False)
+    relevance_score: Mapped[float] = mapped_column(Float, default=0.5, nullable=False)
+    quality_score: Mapped[float] = mapped_column(Float, default=0.5, nullable=False)
+    explanation: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+
+
+class RCAReviewRecord(Base, UUIDPrimaryKeyMixin):
+    """Persisted Critic Agent RCA review record."""
+
+    __tablename__ = "rca_reviews"
+
+    investigation_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("investigations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    verdict: Mapped[str] = mapped_column(String(32), nullable=False)
+    review_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )

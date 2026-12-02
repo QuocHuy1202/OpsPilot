@@ -75,15 +75,23 @@ class Settings(BaseSettings):
     agent_supervisor_model: str = ""
     agent_specialist_model: str = ""
     agent_critic_model: str = ""
+    agent_rca_model: str = ""
     agent_temperature: float = 0.1
-    agent_max_supervisor_rounds: int = 4
+    agent_max_supervisor_rounds: int = 8
     agent_max_tasks: int = 12
     agent_max_parallel_workers: int = 3
     agent_max_tool_calls: int = 25
-    agent_max_llm_calls: int = 20
+    agent_max_llm_calls: int = 24
     agent_max_total_tokens: int = 30000
     agent_max_duration_seconds: int = 180
     agent_max_estimated_cost_usd: float = 0.25
+
+    # Root Cause Analysis (Phase 5)
+    rca_max_rounds: int = 3
+    rca_max_hypotheses: int = 6
+    rca_max_follow_up_tasks: int = 4
+    rca_max_llm_calls: int = 6
+    rca_max_context_tokens: int = 12000
 
     # Git & deployment fixtures
     git_fixture_path: str = "/fixtures/demo-repo"

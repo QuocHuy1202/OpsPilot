@@ -57,6 +57,16 @@ export function InvestigationsPage() {
     refetchInterval: isRunning ? 1500 : false,
   });
 
+  const rcaQuery = useQuery({
+    queryKey: ["investigation-rca", activeWorkspaceId, activeInv?.id],
+    queryFn: () => apiClient.getInvestigationRca(activeWorkspaceId!, activeInv!.id),
+    enabled: Boolean(activeWorkspaceId && activeInv?.id),
+    refetchInterval: isRunning ? 2500 : false,
+  });
+
+  const rcaReport = rcaQuery.data?.latest_report ?? null;
+  const rcaReview = rcaQuery.data?.latest_review ?? null;
+
   const cancelMutation = useMutation({
     mutationFn: (id: string) => apiClient.cancelInvestigation(activeWorkspaceId!, id),
     onSuccess: () => {
@@ -316,6 +326,137 @@ export function InvestigationsPage() {
                   </div>
                 </div>
               )}
+
+              <div className="rounded-xl border border-slate-800 bg-slate-900 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-medium text-white">Root Cause Analysis (RCA)</h3>
+                  {rcaReport && (
+                    <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-xs font-medium text-indigo-300">
+                      {rcaReport.rca_status} | Confidence:{" "}
+                      {rcaReport.confidence_assessment.confidence_level}
+                    </span>
+                  )}
+                </div>
+
+                {rcaQuery.isLoading ? (
+                  <LoadingState label="Loading RCA report..." />
+                ) : !rcaReport ? (
+                  <EmptyState
+                    title="No RCA report yet"
+                    description="RCA synthesis runs automatically after specialist evidence collection and Critic review."
+                  />
+                ) : (
+                  <div className="space-y-4 text-xs">
+                    <div className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-1">
+                      <div className="font-medium text-slate-400">Executive Summary</div>
+                      <p className="text-slate-200">{rcaReport.executive_summary}</p>
+                      <div className="text-[11px] text-slate-400 pt-1">
+                        Critic Status: {rcaReport.critic_review_status} | Report v
+                        {rcaReport.report_version} ({rcaReport.report_id})
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-white">Hypothesis Ranking</span>
+                        <span className="text-[11px] text-amber-300">
+                          Heuristic support scores (not calibrated probabilities)
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {[
+                          ...rcaReport.selected_root_causes,
+                          ...rcaReport.alternative_hypotheses,
+                        ].map((h) => (
+                          <div
+                            key={h.hypothesis_id}
+                            className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium text-white">{h.title}</span>
+                              <span className="font-mono text-emerald-300">
+                                {h.status} | score {h.support_score}/100
+                              </span>
+                            </div>
+                            <p className="text-slate-400">
+                              {h.causal_explanation || h.description}
+                            </p>
+                            <div className="text-[11px] text-slate-500">
+                              Supporting: {h.supporting_evidence_ids.length} | Opposing:{" "}
+                              {h.opposing_evidence_ids.length} | Missing:{" "}
+                              {h.missing_evidence.length}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {rcaReport.causal_graph.nodes.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="font-medium text-white">Causal Graph</div>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {rcaReport.causal_graph.nodes.map((n) => (
+                            <div
+                              key={n.node_id}
+                              className="rounded-lg border border-slate-800 bg-slate-950 p-2.5"
+                            >
+                              <div className="font-mono text-[11px] text-indigo-300">
+                                {n.node_type}
+                              </div>
+                              <div className="text-slate-200">{n.title}</div>
+                            </div>
+                          ))}
+                        </div>
+                        {rcaReport.causal_graph.edges.length > 0 && (
+                          <div className="space-y-1 pt-1">
+                            {rcaReport.causal_graph.edges.map((e, idx) => (
+                              <div
+                                key={`${e.source_node_id}-${e.target_node_id}-${idx}`}
+                                className="rounded bg-slate-950 px-2.5 py-1 text-[11px] text-slate-300 font-mono"
+                              >
+                                {e.source_node_id} --[{e.relationship_type}]--&gt;{" "}
+                                {e.target_node_id}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {(rcaReport.supporting_evidence.length > 0 ||
+                      rcaReport.opposing_evidence.length > 0) && (
+                      <div className="space-y-2">
+                        <div className="font-medium text-white">Evidence Matrix</div>
+                        <div className="max-h-48 overflow-y-auto space-y-1.5">
+                          {[...rcaReport.supporting_evidence, ...rcaReport.opposing_evidence].map(
+                            (lk, idx) => (
+                              <div
+                                key={`${lk.hypothesis_id}-${lk.evidence_id}-${idx}`}
+                                className="rounded bg-slate-950 px-2.5 py-1.5 flex items-center justify-between gap-2"
+                              >
+                                <span className="font-mono text-emerald-300">{lk.evidence_id}</span>
+                                <span className="text-slate-300 truncate">
+                                  {lk.relationship}: {lk.relevant_observation}
+                                </span>
+                                <span className="text-slate-500">q={lk.quality_score}</span>
+                              </div>
+                            ),
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {rcaReview && (
+                      <div className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-1">
+                        <div className="font-medium text-white">
+                          RCA Critic Review: {rcaReview.verdict}
+                        </div>
+                        <p className="text-slate-400">{rcaReview.rationale}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

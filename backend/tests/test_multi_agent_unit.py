@@ -17,10 +17,10 @@ from app.tools.catalog import get_tool_registry
 
 
 def test_agent_registry_and_prompts() -> None:
-    """All 7 agents are registered with valid prompts and strict tool allowlists."""
+    """All 8 agents are registered with valid prompts and strict tool allowlists."""
     reg = get_agent_registry()
     agents = reg.list_agents()
-    assert len(agents) == 7
+    assert len(agents) == 8
     expected_ids: set[AgentId] = {
         "supervisor",
         "metrics_agent",
@@ -29,6 +29,7 @@ def test_agent_registry_and_prompts() -> None:
         "code_agent",
         "service_agent",
         "critic_agent",
+        "root_cause_agent",
     }
     assert {a.agent_id for a in agents} == expected_ids
 
