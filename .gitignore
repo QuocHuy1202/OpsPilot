@@ -33,5 +33,7 @@ Thumbs.db
 
 # Runtime artifacts / local logs
 logs/
+artifacts/
+fixtures/git-repo/
 *.log
 tmp/

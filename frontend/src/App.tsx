@@ -8,6 +8,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { IncidentsPage } from "./pages/IncidentsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
+import { SandboxLabPage } from "./pages/SandboxLabPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { WorkspacesPage } from "./pages/WorkspacesPage";
 
@@ -48,6 +49,7 @@ export default function App() {
                 <Route path="/workspaces" element={<WorkspacesPage />} />
                 <Route path="/projects" element={<ProjectsPage />} />
                 <Route path="/incidents" element={<IncidentsPage />} />
+                <Route path="/sandbox" element={<SandboxLabPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />

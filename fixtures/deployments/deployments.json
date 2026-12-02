@@ -1,0 +1,62 @@
+[
+  {
+    "deployment_id": "dep-001",
+    "service_name": "orders-api-sandbox",
+    "commit_sha": "61cb4b6d00a8e49116a20b304bc68718b85db8d1",
+    "environment": "sandbox",
+    "deployment_timestamp": "2026-11-20T10:15:00Z",
+    "version": "v0.1.0",
+    "deployment_status": "succeeded",
+    "synthetic": true
+  },
+  {
+    "deployment_id": "dep-002",
+    "service_name": "orders-api-sandbox",
+    "commit_sha": "46f6ec9a4bf0e8f60e72e1303e98ea3f1c3a855d",
+    "environment": "sandbox",
+    "deployment_timestamp": "2026-11-22T15:30:00Z",
+    "version": "v0.1.1",
+    "deployment_status": "succeeded",
+    "synthetic": true
+  },
+  {
+    "deployment_id": "dep-003",
+    "service_name": "orders-api-sandbox",
+    "commit_sha": "1f488fad67b5c91962c957536af67130b38dade9",
+    "environment": "sandbox",
+    "deployment_timestamp": "2026-11-25T12:00:00Z",
+    "version": "v0.2.0",
+    "deployment_status": "succeeded",
+    "synthetic": true
+  },
+  {
+    "deployment_id": "dep-004",
+    "service_name": "orders-api-sandbox",
+    "commit_sha": "b7ac0e584085fb37393e943fe930376dde356d59",
+    "environment": "sandbox",
+    "deployment_timestamp": "2026-11-28T17:45:00Z",
+    "version": "v0.2.1",
+    "deployment_status": "succeeded",
+    "synthetic": true
+  },
+  {
+    "deployment_id": "dep-005",
+    "service_name": "orders-api-sandbox",
+    "commit_sha": "1cdab6fea53cffccfb08586866c0ad651e92d053",
+    "environment": "sandbox",
+    "deployment_timestamp": "2026-11-29T09:10:00Z",
+    "version": "v0.2.2",
+    "deployment_status": "succeeded",
+    "synthetic": true
+  },
+  {
+    "deployment_id": "dep-006",
+    "service_name": "orders-api-sandbox",
+    "commit_sha": "e035defb95c2ebc92388d7273214a50ad51b2d03",
+    "environment": "sandbox",
+    "deployment_timestamp": "2026-11-30T11:20:00Z",
+    "version": "v0.2.3",
+    "deployment_status": "succeeded",
+    "synthetic": true
+  }
+]

@@ -115,6 +115,11 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://opspilot:CHANGE_ME_POSTGRES_PASSWORD@postgres:5432/opspilot}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      INTERNAL_SANDBOX_TOKEN: ${INTERNAL_SANDBOX_TOKEN:-CHANGE_ME_INTERNAL_SANDBOX_TOKEN}
+      SANDBOX_EXECUTOR_URL: http://sandbox-executor:8002
+      ENABLE_SANDBOX_LAB: ${ENABLE_SANDBOX_LAB:-true}
+    volumes:
+      - ./fixtures/git-repo:/fixtures/demo-repo:ro
     ports:
       - "18000:8000"
     depends_on:
@@ -141,23 +146,55 @@ services:
       timeout: 5s
       retries: 5
 
+  inventory-service-sandbox:
+    build:
+      context: ./sandbox/inventory-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      INTERNAL_SANDBOX_TOKEN: ${INTERNAL_SANDBOX_TOKEN:-CHANGE_ME_INTERNAL_SANDBOX_TOKEN}
+    networks:
+      - sandbox_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8003/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   orders-api-sandbox:
     build:
       context: ./sandbox/orders-api
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
-      SANDBOX_DATABASE_URL: ${SANDBOX_DATABASE_URL:-postgresql+psycopg://sandbox:CHANGE_ME_SANDBOX_PASSWORD@sandbox-postgres:5432/orders_sandbox}
+      SANDBOX_DATABASE_URL: ${SANDBOX_DATABASE_URL:-postgresql+asyncpg://sandbox:CHANGE_ME_SANDBOX_PASSWORD@sandbox-postgres:5432/orders_sandbox}
+      INTERNAL_SANDBOX_TOKEN: ${INTERNAL_SANDBOX_TOKEN:-CHANGE_ME_INTERNAL_SANDBOX_TOKEN}
+      INVENTORY_SERVICE_URL: http://inventory-service-sandbox:8003
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
     depends_on:
       sandbox-postgres:
         condition: service_healthy
+      inventory-service-sandbox:
+        condition: service_healthy
     networks:
       - sandbox_net
+      - backend_net
     deploy:
       resources:
         limits:
           cpus: "0.5"
-          memory: 256M
+          memory: 384M
     healthcheck:
       test:
         [
@@ -177,11 +214,15 @@ services:
     restart: unless-stopped
     environment:
       INTERNAL_SANDBOX_TOKEN: ${INTERNAL_SANDBOX_TOKEN:-CHANGE_ME_INTERNAL_SANDBOX_TOKEN}
-      SANDBOX_DATABASE_URL: ${SANDBOX_DATABASE_URL:-postgresql+psycopg://sandbox:CHANGE_ME_SANDBOX_PASSWORD@sandbox-postgres:5432/orders_sandbox}
+      SANDBOX_DATABASE_URL: ${SANDBOX_DATABASE_URL:-postgresql+asyncpg://sandbox:CHANGE_ME_SANDBOX_PASSWORD@sandbox-postgres:5432/orders_sandbox}
+      ORDERS_API_SANDBOX_URL: http://orders-api-sandbox:8001
+      INVENTORY_SERVICE_SANDBOX_URL: http://inventory-service-sandbox:8003
     depends_on:
       sandbox-postgres:
         condition: service_healthy
       orders-api-sandbox:
+        condition: service_healthy
+      inventory-service-sandbox:
         condition: service_healthy
     networks:
       - backend_net

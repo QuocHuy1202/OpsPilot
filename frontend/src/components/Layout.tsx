@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
+  FlaskConical,
   FolderGit2,
   Layers,
   LogOut,
@@ -18,6 +19,7 @@ const NAV_ITEMS = [
   { to: "/workspaces", label: "Workspaces", icon: Layers },
   { to: "/projects", label: "Projects", icon: FolderGit2 },
   { to: "/incidents", label: "Incidents", icon: AlertTriangle },
+  { to: "/sandbox", label: "Sandbox Lab", icon: FlaskConical },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
