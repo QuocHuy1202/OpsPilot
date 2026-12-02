@@ -1,16 +1,21 @@
-import { ShieldCheck } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { setAppLanguage } from "../i18n";
 import { ApiClientError } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
 
 export function LoginPage() {
+  const { t, i18n } = useTranslation();
   const { login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const currentLang = i18n.language.startsWith("en") ? "en" : "vi";
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -23,7 +28,7 @@ export function LoginPage() {
       if (err instanceof ApiClientError) {
         setError(`${err.code}: ${err.message}`);
       } else {
-        setError("Unable to reach OpsPilot API");
+        setError(t("auth.apiUnreachable"));
       }
     } finally {
       setSubmitting(false);
@@ -31,27 +36,61 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 p-6">
-      <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
-        <div className="flex items-center gap-2 text-emerald-400">
-          <ShieldCheck className="h-6 w-6" />
-          <span className="text-lg font-semibold text-white">OpsPilot</span>
+    <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] p-6">
+      <div className="opspilot-surface w-full max-w-md rounded-2xl p-8 space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-white">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <span className="text-base font-semibold text-[var(--text-primary)]">
+              {t("app.name")}
+            </span>
+          </div>
+          <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setAppLanguage("vi")}
+              className={`rounded-md px-2 py-1 font-medium ${
+                currentLang === "vi"
+                  ? "bg-[var(--accent-primary)] text-white"
+                  : "text-[var(--text-secondary)]"
+              }`}
+            >
+              VI
+            </button>
+            <button
+              type="button"
+              onClick={() => setAppLanguage("en")}
+              className={`rounded-md px-2 py-1 font-medium ${
+                currentLang === "en"
+                  ? "bg-[var(--accent-primary)] text-white"
+                  : "text-[var(--text-secondary)]"
+              }`}
+            >
+              EN
+            </button>
+          </div>
         </div>
-        <h1 className="mt-4 text-xl font-semibold text-white">Sign in to your workspace</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Use your seeded development account (investigator or approver).
-        </p>
+
+        <div>
+          <h1 className="text-xl font-semibold text-[var(--text-primary)]">{t("auth.title")}</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">{t("auth.subtitle")}</p>
+        </div>
 
         {error && (
-          <div className="mt-4 rounded-lg border border-rose-500/30 bg-rose-950/30 px-3 py-2 text-xs text-rose-300">
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-400">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="email" className="block text-xs font-medium text-slate-300">
-              Email
+            <label
+              htmlFor="email"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              {t("auth.email")}
             </label>
             <input
               id="email"
@@ -60,12 +99,15 @@ export function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="investigator@opspilot.local"
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+              className="opspilot-input mt-1.5 w-full rounded-lg px-3.5 py-2.5 text-sm"
             />
           </div>
           <div>
-            <label htmlFor="password" className="block text-xs font-medium text-slate-300">
-              Password
+            <label
+              htmlFor="password"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
+              {t("auth.password")}
             </label>
             <input
               id="password"
@@ -73,15 +115,15 @@ export function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+              className="opspilot-input mt-1.5 w-full rounded-lg px-3.5 py-2.5 text-sm"
             />
           </div>
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+            className="w-full rounded-lg bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
           >
-            {submitting ? "Signing in..." : "Sign in"}
+            {submitting ? t("auth.signingIn") : t("auth.signIn")}
           </button>
         </form>
       </div>

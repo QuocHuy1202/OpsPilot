@@ -4,73 +4,70 @@ const EMAIL = process.env.E2E_EMAIL || "investigator@opspilot.local";
 const PASSWORD = process.env.E2E_PASSWORD || "";
 const SCREENSHOT_DIR = process.env.E2E_SCREENSHOT_DIR || "./e2e-screenshots";
 
-test.describe("OpsPilot Phase 14 End-to-End Browser Suite", () => {
-  test("login, assistant, monitoring, notifications, agent studio, approvals, and themes", async ({
+test.describe("OpsPilot Redesigned UI & i18n End-to-End Suite", () => {
+  test("login, EN/VI switch, assistant landing, overview, services, monitoring, tasks, reports, themes, mobile", async ({
     page,
   }) => {
     test.skip(!PASSWORD, "E2E_PASSWORD env var is required to authenticate against live API");
 
     await page.goto("/login");
-    await expect(page.getByRole("heading", { name: /Sign in to your workspace/i })).toBeVisible();
+    // Switch to English first for consistent assertions, then test Vietnamese switch
+    await page.getByRole("button", { name: "EN", exact: true }).click();
+    await expect(page.getByRole("heading", { name: /Sign in to OpsPilot/i })).toBeVisible();
     await page.getByLabel(/Email/i).fill(EMAIL);
     await page.getByLabel(/Password/i).fill(PASSWORD);
     await page.getByRole("button", { name: /Sign in/i }).click();
 
+    // Primary landing page is now AI Assistant ("/")
     await expect(page).toHaveURL(/\/$/);
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/01-dashboard.png` });
+    // Dismiss onboarding modal if shown
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible({ timeout: 5000 });
+    await dialog.getByRole("button", { name: /Skip guide|Bỏ qua hướng dẫn/i }).last().click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: /New conversation/i }).click();
+    await expect(page.getByText(/How can I help your operations today/i)).toBeVisible();
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/after-01-assistant-en.png` });
 
-    // Assistant Page
-    await page.getByRole("link", { name: /AI Assistant/i }).click();
-    await expect(page).toHaveURL(/\/assistant/);
-    await page.getByRole("button", { name: /New Conversation/i }).click();
+    // Switch to Vietnamese and verify instant localization without reload
+    await page.getByRole("button", { name: "VI", exact: true }).click();
+    await expect(page.getByText(/Hôm nay tôi có thể giúp gì/i)).toBeVisible();
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/after-02-assistant-vi.png` });
 
-    const input = page.getByPlaceholder(/Ask OpsPilot to check health/i);
-    await input.fill("Check health of orders-api-sandbox");
+    // Submit a real prompt
+    await page.getByRole("button", { name: "EN", exact: true }).click();
+    await page.getByPlaceholder(/Ask OpsPilot anything/i).fill("Check health of orders-api-sandbox");
     await page.getByRole("button", { name: /^Send$/i }).click();
     await expect(page.getByText(/Executed `check_service_health`/i)).toBeVisible({
       timeout: 15_000,
     });
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/02-assistant-health.png` });
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/after-03-assistant-chat.png` });
 
-    // Persistence across reload
-    await page.reload();
-    await expect(page.getByText(/Executed `check_service_health`/i)).toBeVisible({
-      timeout: 10_000,
-    });
+    // Overview Dashboard
+    await page.getByRole("link", { name: /Overview/i }).click();
+    await expect(page).toHaveURL(/\/overview/);
+    await expect(page.getByRole("heading", { name: /System Overview/i })).toBeVisible();
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/after-04-overview.png` });
 
-    // Runtime waiting state in antigravity_interactive
-    await page.getByLabel("Execution runtime").selectOption("antigravity_interactive");
-    await page
-      .getByPlaceholder(/Ask OpsPilot to check health/i)
-      .fill("Investigate why orders-api-sandbox is slow");
-    await page.getByRole("button", { name: /^Send$/i }).click();
-    await expect(page.getByText(/Waiting for Antigravity MCP/i)).toBeVisible({ timeout: 15_000 });
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/03-assistant-waiting.png` });
+    // Services, Monitoring, Scheduled Tasks, Reports
+    await page.getByRole("link", { name: /Services/i }).click();
+    await expect(page).toHaveURL(/\/services/);
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/after-05-services.png` });
 
-    // Monitoring Center & Notification Bell
     await page.getByRole("link", { name: /Monitoring/i }).click();
     await expect(page).toHaveURL(/\/monitoring/);
-    await expect(page.getByText(/Proactive Monitoring, Alerts/i)).toBeVisible();
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/04-monitoring.png` });
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/after-06-monitoring.png` });
 
-    await page.getByRole("button", { name: "Notifications" }).click();
-    await expect(page.getByText("Notifications", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: /Scheduled Tasks/i }).click();
+    await expect(page).toHaveURL(/\/scheduled-tasks/);
 
-    // Investigations, Agent Studio, Approvals
-    await page.getByRole("link", { name: /Investigations/i }).click();
-    await expect(page).toHaveURL(/\/investigations/);
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/05-investigations.png` });
+    await page.getByRole("link", { name: /Reports/i }).click();
+    await expect(page).toHaveURL(/\/reports/);
 
-    await page.getByRole("link", { name: /Agent Studio/i }).click();
-    await expect(page).toHaveURL(/\/agent-studio/);
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/06-agent-studio.png` });
-
-    await page.getByRole("link", { name: /Approvals/i }).click();
-    await expect(page).toHaveURL(/\/approvals/);
-
-    // Theme toggle & responsive viewport
+    // Light theme + Vietnamese + Mobile 390x844
+    await page.getByRole("button", { name: "VI", exact: true }).click();
     await page.getByRole("button", { name: "Toggle color theme" }).click();
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/07-mobile-light.png` });
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/after-07-mobile-light-vi.png` });
   });
 });

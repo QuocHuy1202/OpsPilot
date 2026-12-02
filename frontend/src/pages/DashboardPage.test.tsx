@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import "../i18n";
 import { ThemeProvider, useTheme } from "../lib/theme-context";
 import { DashboardPage } from "./DashboardPage";
 
@@ -65,9 +66,9 @@ describe("Phase 8 Dashboard & Theme", () => {
       </ThemeProvider>,
     );
 
-    expect(await screen.findByText("Operations Overview")).toBeInTheDocument();
-    expect(screen.getByText("Agent-Remediated")).toBeInTheDocument();
-    expect(screen.getByText("1 blocked / 1 external/cleanup")).toBeInTheDocument();
+    expect(await screen.findByText(/Tổng quan hệ thống|System Overview/i)).toBeInTheDocument();
+    expect(screen.getByText(/Agent-remediated: 3/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 blocked \/ 1 external/i)).toBeInTheDocument();
   });
 
   it("toggles dark and light theme", () => {

@@ -1,11 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "../components/StateViews";
+import { PageHeader } from "../components/ui/PageHeader";
 import { apiClient, ApiClientError } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
 
 export function IncidentsPage() {
+  const { t } = useTranslation();
   const { activeWorkspaceId } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -79,7 +82,7 @@ export function IncidentsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold text-white">Incidents</h1>
+      <PageHeader title={t("incidents.title")} subtitle={t("incidents.subtitle")} />
 
       {projects.length > 0 && (
         <form
