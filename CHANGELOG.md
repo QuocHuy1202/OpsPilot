@@ -8,8 +8,8 @@
 - **Phase 14**: Release & security regression suite (`test_phase14_security_and_reliability.py`), live stack verification, user guide, demo script, and release checklist.
 
 ### Known Limitations & Blocked Gates
-- **Real Antigravity `INC-001` Pilot & `REAL_LLM` Evaluation**: `BLOCKED` pending connected Antigravity IDE MCP session, `agy`/`codex` CLI installation, or configured `LLM_API_KEY` + explicit quota authorization.
-- **Playwright Browser E2E**: `BLOCKED` (`playwright` not installed locally; live Chrome DevTools inspection used where available).
+- **Real Antigravity `INC-001` Pilot & `REAL_LLM` Evaluation**: `BLOCKED` pending Antigravity IDE MCP server reload (`~/.gemini/config/mcp_config.json` configured) and user quota execution; `agy`/`codex` CLIs `NOT_INSTALLED`.
+- **Playwright Browser E2E**: `COMPLETED` (`1 passed (4.5s)` against live Docker stack `http://localhost:15173`).
 
 ## v1.0.0-rc.1 (Phase 10 Release Candidate)
 ### Added

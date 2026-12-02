@@ -11,6 +11,7 @@ import { ApprovalsPage } from "./pages/ApprovalsPage";
 import { AssistantPage } from "./pages/AssistantPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { EvaluationPage } from "./pages/EvaluationPage";
+import { HelpPage } from "./pages/HelpPage";
 import { IncidentsPage } from "./pages/IncidentsPage";
 import { InvestigationsPage } from "./pages/InvestigationsPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -18,7 +19,9 @@ import { MemoryPage } from "./pages/MemoryPage";
 import { MonitoringPage } from "./pages/MonitoringPage";
 import { ObservabilityPage } from "./pages/ObservabilityPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
+import { ReportsPage } from "./pages/ReportsPage";
 import { SandboxLabPage } from "./pages/SandboxLabPage";
+import { ScheduledTasksPage } from "./pages/ScheduledTasksPage";
 import { ServicesPage } from "./pages/ServicesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { ToolPlaygroundPage } from "./pages/ToolPlaygroundPage";
@@ -37,7 +40,7 @@ function ProtectedRoutes() {
   const { user, isLoading } = useAuth();
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+      <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center">
         <LoadingState label="Restoring session..." />
       </div>
     );
@@ -58,13 +61,17 @@ export default function App() {
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route element={<ProtectedRoutes />}>
-                  <Route path="/" element={<DashboardPage />} />
+                  <Route path="/" element={<AssistantPage />} />
                   <Route path="/assistant" element={<AssistantPage />} />
+                  <Route path="/overview" element={<DashboardPage />} />
+                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/services" element={<ServicesPage />} />
                   <Route path="/monitoring" element={<MonitoringPage />} />
                   <Route path="/incidents" element={<IncidentsPage />} />
                   <Route path="/investigations" element={<InvestigationsPage />} />
                   <Route path="/approvals" element={<ApprovalsPage />} />
-                  <Route path="/services" element={<ServicesPage />} />
+                  <Route path="/scheduled-tasks" element={<ScheduledTasksPage />} />
+                  <Route path="/reports" element={<ReportsPage />} />
                   <Route path="/logs" element={<ObservabilityPage mode="logs" />} />
                   <Route path="/metrics" element={<ObservabilityPage mode="metrics" />} />
                   <Route path="/traces" element={<ObservabilityPage mode="traces" />} />
@@ -77,6 +84,7 @@ export default function App() {
                   <Route path="/workspaces" element={<WorkspacesPage />} />
                   <Route path="/projects" element={<ProjectsPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/help" element={<HelpPage />} />
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

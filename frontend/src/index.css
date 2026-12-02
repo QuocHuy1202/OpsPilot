@@ -2,39 +2,126 @@
 @import "@xyflow/react/dist/style.css";
 
 :root {
-  --bg-canvas: #020617;
-  --bg-surface: #0f172a;
-  --bg-elevated: #1e293b;
-  --border-subtle: #1e293b;
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --accent-primary: #10b981;
+  --font-sans: "Inter", "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --bg-canvas: #09090b;
+  --bg-surface: #111114;
+  --bg-elevated: #18181b;
+  --bg-muted: #1f1f23;
+  --border-subtle: #27272a;
+  --border-strong: #3f3f46;
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --accent-primary: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --status-success: #10b981;
+  --status-success-soft: rgba(16, 185, 129, 0.14);
+  --status-warning: #f59e0b;
+  --status-warning-soft: rgba(245, 158, 11, 0.14);
+  --status-danger: #ef4444;
+  --status-danger-soft: rgba(239, 68, 68, 0.14);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+  color-scheme: dark;
 }
 
 .theme-light {
   --bg-canvas: #f8fafc;
   --bg-surface: #ffffff;
   --bg-elevated: #f1f5f9;
+  --bg-muted: #e2e8f0;
   --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --accent-primary: #059669;
+  --text-muted: #64748b;
+  --accent-primary: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --status-success: #059669;
+  --status-success-soft: rgba(5, 150, 105, 0.1);
+  --status-warning: #d97706;
+  --status-warning-soft: rgba(217, 119, 6, 0.12);
+  --status-danger: #dc2626;
+  --status-danger-soft: rgba(220, 38, 38, 0.1);
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+  color-scheme: light;
 }
 
-.theme-light body,
-.theme-light .opspilot-shell {
+body {
+  font-family: var(--font-sans);
   background-color: var(--bg-canvas);
   color: var(--text-primary);
 }
 
-.theme-light aside,
-.theme-light header {
+.opspilot-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.theme-light .opspilot-surface,
+.theme-light .opspilot-card {
+  background-color: var(--bg-surface);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.theme-light .bg-slate-900,
+.theme-light .bg-slate-900\/70,
+.theme-light .bg-slate-900\/60 {
   background-color: var(--bg-surface) !important;
+}
+
+.theme-light .bg-slate-950,
+.theme-light .bg-slate-950\/80,
+.theme-light .bg-slate-950\/60,
+.theme-light .bg-slate-800 {
+  background-color: var(--bg-elevated) !important;
+}
+
+.theme-light .border-slate-800,
+.theme-light .border-slate-700 {
   border-color: var(--border-subtle) !important;
 }
 
-.theme-light .opspilot-card {
-  background-color: var(--bg-surface) !important;
-  border-color: var(--border-subtle) !important;
+.theme-light .text-white,
+.theme-light .text-slate-100,
+.theme-light .text-slate-200 {
+  color: var(--text-primary) !important;
+}
+
+.theme-light .text-slate-300,
+.theme-light .text-slate-400 {
+  color: var(--text-secondary) !important;
+}
+
+.opspilot-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.opspilot-input {
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
   color: var(--text-primary);
+}
+
+.opspilot-input:focus-visible,
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

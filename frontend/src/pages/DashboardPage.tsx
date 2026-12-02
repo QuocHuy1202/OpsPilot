@@ -1,200 +1,209 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Activity, AlertTriangle, ArrowRight, Bot, CheckCircle2, ShieldCheck } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ErrorState, LoadingState } from "../components/StateViews";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  FriendlyEmptyState,
+  FriendlyErrorState,
+  LoadingSkeleton,
+} from "../components/ui/DataState";
+import { MetricCard } from "../components/ui/MetricCard";
+import { PageHeader } from "../components/ui/PageHeader";
+import { StatusBadge } from "../components/ui/StatusBadge";
 import { apiClient } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
 
-type WindowRange = "24h" | "7d" | "30d" | "all";
-
 export function DashboardPage() {
+  const { t } = useTranslation();
   const { activeWorkspaceId } = useAuth();
-  const [windowRange, setWindowRange] = useState<WindowRange>("7d");
 
   const overviewQuery = useQuery({
-    queryKey: ["dashboard-overview", activeWorkspaceId, windowRange],
-    queryFn: () => apiClient.getDashboardOverview(activeWorkspaceId!, windowRange),
+    queryKey: ["dashboard-overview", activeWorkspaceId],
+    queryFn: () => apiClient.getDashboardOverview(activeWorkspaceId!, "7d"),
     enabled: Boolean(activeWorkspaceId),
+    refetchInterval: 30000,
   });
 
-  if (!activeWorkspaceId) return <LoadingState label="Selecting workspace..." />;
-  if (overviewQuery.isLoading) return <LoadingState label="Loading operations overview..." />;
+  if (!activeWorkspaceId) return <LoadingSkeleton rows={3} />;
+  if (overviewQuery.isLoading) return <LoadingSkeleton rows={4} />;
   if (overviewQuery.isError || !overviewQuery.data) {
     return (
-      <ErrorState
+      <FriendlyErrorState
         message={
           overviewQuery.error instanceof Error
             ? overviewQuery.error.message
-            : "Failed to load dashboard overview."
+            : t("states.errorTitle")
         }
+        onRetry={() => void overviewQuery.refetch()}
       />
     );
   }
 
   const data = overviewQuery.data;
-  const c = data.counts;
-
-  const attributionChartData = Object.entries(data.recovery_attribution_breakdown).map(
-    ([name, count]) => ({ name, count }),
-  );
-  const severityChartData = Object.entries(data.incident_severity_breakdown).map(
-    ([name, count]) => ({ name, count }),
-  );
-
-  const cards = [
-    { label: "Open Incidents", value: c.open_incidents, sub: `${c.total_incidents} total` },
-    {
-      label: "Active Investigations",
-      value: c.active_investigations,
-      sub: `${c.completed_investigations} completed`,
-    },
-    { label: "Pending Approvals", value: c.pending_approvals, sub: "Human gate" },
-    {
-      label: "Agent-Remediated",
-      value: c.agent_remediated_recoveries,
-      sub: `${c.blocked_remediations} blocked / ${c.external_or_cleanup_recoveries} external/cleanup`,
-    },
-    { label: "Verified Memories", value: c.verified_memories, sub: `${c.total_memories} total` },
-  ];
+  const isHealthy = data.counts.open_incidents === 0 && data.counts.pending_approvals === 0;
+  const chartData = Object.entries(data.investigation_status_breakdown).map(([name, count]) => ({
+    name: t(`status.${name.toUpperCase()}`, { defaultValue: name }),
+    count,
+  }));
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">Operations Overview</h1>
-          <p className="text-sm text-slate-400">
-            Workspace-scoped incident, investigation, recovery attribution, and memory metrics.
+      <PageHeader
+        title={t("dashboard.title")}
+        subtitle={t("dashboard.subtitle")}
+        actions={
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
+          >
+            {t("dashboard.askAssistant")}
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        }
+      />
+
+      {/* 3 Immediate Questions */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="opspilot-surface rounded-xl p-4 space-y-2">
+          <div className="text-xs font-medium text-[var(--text-secondary)]">
+            1. {t("dashboard.qHealthy")}
+          </div>
+          <StatusBadge status={isHealthy ? "HEALTHY" : "DEGRADED"} />
+          <p className="text-xs text-[var(--text-secondary)]">
+            {isHealthy ? t("dashboard.healthyBanner") : t("dashboard.degradedBanner")}
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 p-1">
-          {(["24h", "7d", "30d", "all"] as const).map((w) => (
-            <button
-              key={w}
-              type="button"
-              onClick={() => setWindowRange(w)}
-              className={`rounded-md px-3 py-1 text-xs font-medium ${
-                windowRange === w
-                  ? "bg-emerald-500 text-slate-950"
-                  : "text-slate-400 hover:text-slate-100"
-              }`}
-            >
-              {w.toUpperCase()}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {data.limitations.length > 0 && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200 space-y-1">
-          {data.limitations.map((item) => (
-            <div key={item}>{item}</div>
-          ))}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        {cards.map((card) => (
-          <div
-            key={card.label}
-            className="opspilot-card rounded-xl border border-slate-800 bg-slate-900/70 p-4"
-          >
-            <div className="text-xs text-slate-400">{card.label}</div>
-            <div className="mt-2 text-2xl font-semibold">{card.value}</div>
-            <div className="mt-1 text-[11px] text-slate-400">{card.sub}</div>
+        <div className="opspilot-surface rounded-xl p-4 space-y-2">
+          <div className="text-xs font-medium text-[var(--text-secondary)]">
+            2. {t("dashboard.qAttention")}
           </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="opspilot-card rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-          <div className="text-sm font-medium mb-3">Incident Severity Breakdown</div>
-          {severityChartData.length === 0 ? (
-            <div className="text-xs text-slate-500 py-8 text-center">No incidents in window.</div>
-          ) : (
-            <div className="h-52">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={severityChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} />
-                  <YAxis stroke="#94a3b8" fontSize={11} allowDecimals={false} />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#10b981" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+          <div className="text-lg font-semibold text-[var(--text-primary)]">
+            {data.counts.open_incidents} {t("dashboard.openIncidents")} ·{" "}
+            {data.counts.pending_approvals} {t("dashboard.pendingApprovals")}
+          </div>
+          <p className="text-xs text-[var(--text-muted)]">
+            {data.counts.blocked_remediations} blocked /{" "}
+            {data.counts.external_or_cleanup_recoveries} external
+          </p>
         </div>
 
-        <div className="opspilot-card rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-          <div className="text-sm font-medium mb-3">Recovery Attribution Breakdown</div>
-          {attributionChartData.length === 0 ? (
-            <div className="text-xs text-slate-500 py-8 text-center">
-              No verification runs in window.
-            </div>
-          ) : (
-            <div className="h-52">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={attributionChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={10} />
-                  <YAxis stroke="#94a3b8" fontSize={11} allowDecimals={false} />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#38bdf8" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+        <div className="opspilot-surface rounded-xl p-4 space-y-2">
+          <div className="text-xs font-medium text-[var(--text-secondary)]">
+            3. {t("dashboard.qNext")}
+          </div>
+          <div className="flex flex-wrap gap-2 pt-1">
+            {data.counts.pending_approvals > 0 ? (
+              <Link
+                to="/approvals"
+                className="inline-flex items-center gap-1 rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-500 hover:bg-amber-500/30"
+              >
+                {t("dashboard.reviewApprovals")}
+              </Link>
+            ) : (
+              <Link
+                to="/"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-medium text-[var(--accent-primary)]"
+              >
+                {t("dashboard.askAssistant")}
+              </Link>
+            )}
+          </div>
         </div>
       </div>
 
+      {/* Concise KPI Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <MetricCard
+          label={t("dashboard.openIncidents")}
+          value={data.counts.open_incidents}
+          tone={data.counts.open_incidents > 0 ? "warning" : "success"}
+          icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
+        />
+        <MetricCard
+          label={t("dashboard.activeInvestigations")}
+          value={data.counts.active_investigations}
+          icon={<Bot className="h-4 w-4 text-[var(--accent-primary)]" />}
+        />
+        <MetricCard
+          label={t("dashboard.pendingApprovals")}
+          value={data.counts.pending_approvals}
+          tone={data.counts.pending_approvals > 0 ? "warning" : "default"}
+          icon={<ShieldCheck className="h-4 w-4 text-amber-500" />}
+        />
+        <MetricCard
+          label={t("dashboard.completedInvestigations")}
+          value={data.counts.completed_investigations}
+          hint={`Agent-remediated: ${data.counts.agent_remediated_recoveries}`}
+          tone="success"
+          icon={<CheckCircle2 className="h-4 w-4 text-emerald-500" />}
+        />
+      </div>
+
+      {/* Chart + Recent Incidents */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="opspilot-card rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
+        <div className="opspilot-surface rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Recent Incidents</h2>
-            <Link to="/incidents" className="text-xs text-emerald-400 hover:underline">
-              View all
-            </Link>
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                {t("dashboard.trendTitle")}
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">{t("dashboard.trendRange")}</p>
+            </div>
+            <Activity className="h-4 w-4 text-[var(--accent-primary)]" />
           </div>
+          {chartData.length === 0 ? (
+            <FriendlyEmptyState description={t("states.emptyTitle")} />
+          ) : (
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#3f3f46" opacity={0.35} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar
+                    dataKey="count"
+                    name={t("nav.investigations")}
+                    fill="#3b82f6"
+                    radius={[6, 6, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div className="opspilot-surface rounded-xl p-5 space-y-3">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+            {t("dashboard.recentIncidents")}
+          </h2>
           {data.recent_incidents.length === 0 ? (
-            <div className="text-xs text-slate-500">No recent incidents.</div>
+            <FriendlyEmptyState description={t("dashboard.healthyBanner")} />
           ) : (
-            <div className="space-y-2">
-              {data.recent_incidents.map((inc) => (
-                <div
+            <div className="space-y-2 text-xs">
+              {data.recent_incidents.slice(0, 5).map((inc) => (
+                <Link
                   key={inc.id}
-                  className="flex items-center justify-between rounded-lg border border-slate-800 px-3 py-2 text-xs"
+                  to="/incidents"
+                  className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5 hover:border-[var(--accent-primary)]"
                 >
-                  <span className="truncate font-medium">{inc.title}</span>
-                  <span className="text-slate-400 uppercase">{inc.severity}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="opspilot-card rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Recent Investigations</h2>
-            <Link to="/investigations" className="text-xs text-emerald-400 hover:underline">
-              Open workspace
-            </Link>
-          </div>
-          {data.recent_investigations.length === 0 ? (
-            <div className="text-xs text-slate-500">No investigations yet.</div>
-          ) : (
-            <div className="space-y-2">
-              {data.recent_investigations.map((inv) => (
-                <div
-                  key={inv.id}
-                  className="flex items-center justify-between rounded-lg border border-slate-800 px-3 py-2 text-xs gap-2"
-                >
-                  <span className="truncate">{inv.summary || inv.id}</span>
-                  <span className="shrink-0 rounded bg-slate-800 px-2 py-0.5 text-[10px] text-emerald-300">
-                    {inv.status} ({inv.execution_mode})
+                  <span className="font-medium text-[var(--text-primary)] truncate">
+                    {inc.title}
                   </span>
-                </div>
+                  <StatusBadge status={inc.status} />
+                </Link>
               ))}
             </div>
           )}

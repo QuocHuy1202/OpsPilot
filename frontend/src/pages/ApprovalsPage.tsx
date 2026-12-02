@@ -1,10 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ErrorState, LoadingState } from "../components/StateViews";
+import { PageHeader } from "../components/ui/PageHeader";
+import { StatusBadge } from "../components/ui/StatusBadge";
 import { apiClient } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
 
 export function ApprovalsPage() {
+  const { t } = useTranslation();
   const { activeWorkspaceId, user } = useAuth();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -60,13 +64,7 @@ export function ApprovalsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold">Remediation Approval Inbox</h1>
-        <p className="text-sm text-slate-400">
-          Human-in-the-loop authorization bound to exact plan version, SHA-256 plan hash, and
-          expiration.
-        </p>
-      </div>
+      <PageHeader title={t("approvals.title")} subtitle={t("approvals.subtitle")} />
 
       {actionError && (
         <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
@@ -89,6 +87,7 @@ export function ApprovalsPage() {
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
+                    <StatusBadge status={item.status} />
                     <span className="font-semibold text-sm text-slate-100">
                       {item.action_id || "Remediation Plan"}
                     </span>
@@ -108,6 +107,7 @@ export function ApprovalsPage() {
 
                 {item.status === "PENDING" && (
                   <div className="flex items-center gap-2">
+                    <StatusBadge status={item.status} />
                     {isSelfRequested && (
                       <span className="text-[11px] text-amber-300">
                         Self-approval blocked by RBAC

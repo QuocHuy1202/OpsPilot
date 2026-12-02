@@ -1,8 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ErrorState, LoadingState } from "../components/StateViews";
+import { PageHeader } from "../components/ui/PageHeader";
+import { setAppLanguage } from "../i18n";
 import { apiClient, type OptimizationPolicyConfig } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
+import { useTheme } from "../lib/theme-context";
 
 const STATUS_BADGE: Record<string, string> = {
   READY: "bg-emerald-500/20 text-emerald-300",
@@ -21,6 +25,8 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 export function SettingsPage() {
+  const { t, i18n } = useTranslation();
+  const { theme, toggleTheme } = useTheme();
   const { activeWorkspaceId } = useAuth();
   const queryClient = useQueryClient();
   const [optError, setOptError] = useState<string | null>(null);
@@ -79,12 +85,49 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold">Security Policy & AI Runtime Settings</h1>
-        <p className="text-sm text-slate-400">
-          Verified runtime capabilities, subscription MCP connectivity, and fail-closed safety
-          policies.
-        </p>
+      <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} />
+
+      <div className="opspilot-surface rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div>
+          <div className="text-sm font-semibold text-[var(--text-primary)]">
+            {t("settings.general")}
+          </div>
+          <div className="text-[var(--text-secondary)]">
+            {t("topbar.language")} &amp;{" "}
+            {theme === "dark" ? t("topbar.themeDark") : t("topbar.themeLight")}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAppLanguage("vi")}
+            className={`rounded-lg px-3 py-1.5 font-medium ${
+              i18n.language.startsWith("vi")
+                ? "bg-[var(--accent-primary)] text-white"
+                : "border border-[var(--border-subtle)] text-[var(--text-secondary)]"
+            }`}
+          >
+            Tiếng Việt
+          </button>
+          <button
+            type="button"
+            onClick={() => setAppLanguage("en")}
+            className={`rounded-lg px-3 py-1.5 font-medium ${
+              i18n.language.startsWith("en")
+                ? "bg-[var(--accent-primary)] text-white"
+                : "border border-[var(--border-subtle)] text-[var(--text-secondary)]"
+            }`}
+          >
+            English
+          </button>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 font-medium text-[var(--text-primary)]"
+          >
+            {theme === "dark" ? t("topbar.themeLight") : t("topbar.themeDark")}
+          </button>
+        </div>
       </div>
 
       <div className="space-y-3">
