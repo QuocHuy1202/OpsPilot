@@ -12,3 +12,8 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["orders-api-sandbox:8001"]
+
+  - job_name: "inventory-service-sandbox"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["inventory-service-sandbox:8003"]

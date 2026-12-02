@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     # Git fixture
     git_fixture_path: str = "/fixtures/demo-repo"
 
+    # Sandbox control plane
+    sandbox_executor_url: str = "http://sandbox-executor:8002"
+    enable_sandbox_lab: bool = True
+
     # Observability
     otel_service_name: str = "opspilot-api"
     otel_exporter_otlp_endpoint: str = ""

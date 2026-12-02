@@ -98,6 +98,60 @@ export interface PolicySettings {
   langfuse_enabled: boolean;
 }
 
+export interface SandboxScenario {
+  scenario_id: string;
+  name: string;
+  description: string;
+  affected_service: string;
+  fault_category: string;
+  expected_symptoms: string[];
+  max_duration_seconds: number;
+  default_load_target: string;
+}
+
+export interface SandboxStatus {
+  lifecycle: string;
+  active_scenario_id: string | null;
+  activated_at: string | null;
+  expires_at: string | null;
+  last_error: string | null;
+  orders_api_health: string;
+  inventory_service_health: string;
+}
+
+export interface SandboxApproval {
+  id: string;
+  workspace_id: string;
+  scenario_id: string;
+  plan_hash: string;
+  requested_by: string;
+  approved_by: string | null;
+  status: string;
+  expires_at: string;
+}
+
+export interface LoadTestRun {
+  run_id: string;
+  target: string;
+  status: string;
+  concurrency: number;
+  rps: number;
+  duration_seconds: number;
+  started_at: string;
+  ended_at: string | null;
+  total_requests: number;
+  successful_requests: number;
+  failed_requests: number;
+  timeout_count: number;
+  status_codes: Record<string, number>;
+  avg_latency_ms: number;
+  p50_latency_ms: number;
+  p95_latency_ms: number;
+  p99_latency_ms: number;
+  throughput_rps: number;
+  error_message: string | null;
+}
+
 const TOKEN_STORAGE_KEY = "opspilot_access_token";
 
 export function getStoredToken(): string | null {
@@ -181,4 +235,55 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
   getPolicySettings: () => request<PolicySettings>("/api/v1/settings/policy"),
+  listSandboxScenarios: (workspaceId: string) =>
+    request<SandboxScenario[]>(`/api/v1/workspaces/${workspaceId}/sandbox/scenarios`),
+  getSandboxStatus: (workspaceId: string) =>
+    request<SandboxStatus>(`/api/v1/workspaces/${workspaceId}/sandbox/status`),
+  listSandboxApprovals: (workspaceId: string) =>
+    request<SandboxApproval[]>(`/api/v1/workspaces/${workspaceId}/sandbox/approvals`),
+  requestSandboxActivation: (workspaceId: string, scenarioId: string, durationSeconds = 120) =>
+    request<SandboxApproval>(
+      `/api/v1/workspaces/${workspaceId}/sandbox/scenarios/${scenarioId}/request-activation`,
+      { method: "POST", body: JSON.stringify({ duration_seconds: durationSeconds }) },
+    ),
+  activateSandboxScenario: (
+    workspaceId: string,
+    scenarioId: string,
+    payload: { approval_id: string; plan_hash: string; duration_seconds: number },
+  ) =>
+    request<SandboxStatus>(
+      `/api/v1/workspaces/${workspaceId}/sandbox/scenarios/${scenarioId}/activate`,
+      { method: "POST", body: JSON.stringify(payload) },
+    ),
+  resetSandbox: (workspaceId: string) =>
+    request<SandboxStatus>(`/api/v1/workspaces/${workspaceId}/sandbox/reset`, {
+      method: "POST",
+    }),
+  startLoadTest: (
+    workspaceId: string,
+    payload: { target: string; concurrency: number; rps: number; duration_seconds: number },
+  ) =>
+    request<LoadTestRun>(`/api/v1/workspaces/${workspaceId}/sandbox/load-tests`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getLoadTest: (workspaceId: string, runId: string) =>
+    request<LoadTestRun>(`/api/v1/workspaces/${workspaceId}/sandbox/load-tests/${runId}`),
+  cancelLoadTest: (workspaceId: string, runId: string) =>
+    request<LoadTestRun>(`/api/v1/workspaces/${workspaceId}/sandbox/load-tests/${runId}/cancel`, {
+      method: "POST",
+    }),
+  createIncidentFromSymptoms: (
+    workspaceId: string,
+    payload: {
+      project_id: string;
+      severity: "low" | "medium" | "high" | "critical";
+      title: string;
+      observed_symptoms: string;
+    },
+  ) =>
+    request<Incident>(`/api/v1/workspaces/${workspaceId}/sandbox/incidents/from-symptoms`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };

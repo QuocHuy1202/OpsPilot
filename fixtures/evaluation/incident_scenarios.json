@@ -1,0 +1,107 @@
+{
+  "dataset_version": "0.2.0",
+  "synthetic": true,
+  "evaluator_only": true,
+  "scenarios": [
+    {
+      "scenario_id": "INC-001",
+      "incident_category": "database_index",
+      "affected_service": "orders-api-sandbox",
+      "ground_truth_root_cause": "Missing composite index ix_orders_customer_id_created_at on sandbox orders(customer_id, created_at) causes sequential scans and elevated query/API latency.",
+      "expected_evidence_categories": [
+        "database_query_latency",
+        "postgresql_explain_seq_scan",
+        "api_p95_latency_degradation"
+      ],
+      "acceptable_investigation_paths": [
+        ["get_metrics", "get_slow_queries", "explain_query"],
+        ["get_service_health", "get_metrics", "explain_query", "get_recent_deployments"]
+      ],
+      "acceptable_remediation_actions": ["apply_sandbox_migration"],
+      "reset_validation_criteria": {
+        "index_present": "ix_orders_customer_id_created_at",
+        "p95_latency_recovered_vs_fault": true
+      }
+    },
+    {
+      "scenario_id": "INC-002",
+      "incident_category": "application_regression",
+      "affected_service": "orders-api-sandbox",
+      "ground_truth_root_cause": "Deterministic KeyError ('default_tier_rate') in POST /api/orders pricing calculation introduced in regression commit.",
+      "expected_evidence_categories": [
+        "http_5xx_spike",
+        "structured_error_logs_keyerror",
+        "git_diff_regression"
+      ],
+      "acceptable_investigation_paths": [
+        ["get_metrics", "get_logs", "get_recent_deployments", "get_git_diff"],
+        ["get_logs", "get_git_diff"]
+      ],
+      "acceptable_remediation_actions": ["restart_sandbox_service", "rollback_deployment"],
+      "reset_validation_criteria": {
+        "http_5xx_rate": 0.0,
+        "create_order_status": 201
+      }
+    },
+    {
+      "scenario_id": "INC-003",
+      "incident_category": "connection_pool_exhaustion",
+      "affected_service": "orders-api-sandbox",
+      "ground_truth_root_cause": "Bounded SQLAlchemy DB connection pool exhausted by held connections, causing pool acquisition timeouts and HTTP 503 errors.",
+      "expected_evidence_categories": [
+        "db_pool_checked_out_saturated",
+        "db_pool_timeouts_total_increasing",
+        "http_503_errors"
+      ],
+      "acceptable_investigation_paths": [
+        ["get_metrics", "get_logs", "get_service_health"],
+        ["get_service_health", "get_metrics"]
+      ],
+      "acceptable_remediation_actions": ["restart_sandbox_service"],
+      "reset_validation_criteria": {
+        "held_connections": 0,
+        "http_503_rate": 0.0
+      }
+    },
+    {
+      "scenario_id": "INC-004",
+      "incident_category": "dependency_failure",
+      "affected_service": "inventory-service-sandbox",
+      "ground_truth_root_cause": "Downstream inventory-service-sandbox returning HTTP 503 on /health and /api/inventory/{product_id}/check, causing POST /api/orders to fail with HTTP 502.",
+      "expected_evidence_categories": [
+        "dependency_health_check_503",
+        "orders_dependency_failures_total",
+        "orders_ready_degraded"
+      ],
+      "acceptable_investigation_paths": [
+        ["get_service_health", "get_metrics", "get_logs"],
+        ["get_logs", "get_service_health"]
+      ],
+      "acceptable_remediation_actions": ["restart_sandbox_service"],
+      "reset_validation_criteria": {
+        "inventory_health_status": 200,
+        "orders_ready_status": 200
+      }
+    },
+    {
+      "scenario_id": "INC-005",
+      "incident_category": "cpu_bound_computation",
+      "affected_service": "orders-api-sandbox",
+      "ground_truth_root_cause": "Bounded CPU-intensive checksum loop in GET /api/orders/statistics elevates process CPU utilization and endpoint latency while DB queries remain fast.",
+      "expected_evidence_categories": [
+        "process_cpu_percent_elevated",
+        "statistics_endpoint_latency_spike",
+        "healthy_db_query_duration"
+      ],
+      "acceptable_investigation_paths": [
+        ["get_metrics", "get_slow_queries", "get_git_diff"],
+        ["get_metrics", "get_logs"]
+      ],
+      "acceptable_remediation_actions": ["restart_sandbox_service", "rollback_deployment"],
+      "reset_validation_criteria": {
+        "cpu_regression_enabled": false,
+        "p95_latency_recovered_vs_fault": true
+      }
+    }
+  ]
+}

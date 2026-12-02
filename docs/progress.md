@@ -2,14 +2,29 @@
 
 > Last updated: 2026-12-02
 
+## Phase 1 — Infrastructure Foundation (`COMPLETED`)
+
 | Area | Status | Notes |
 |---|---|---|
 | 3.1 Repository Initialization | COMPLETED | Monorepo directories, `.gitignore`, `.dockerignore`, `.editorconfig`, `.env.example`, `compose.yaml`, `Makefile`, `scripts/verify.{ps1,sh}` |
 | 3.2 Backend Foundation | COMPLETED | FastAPI factory, Pydantic Settings, DI, `/api/v1`, global exception handler, structlog, correlation IDs, `/health`, `/ready`, async SQLAlchemy |
-| 3.3 Database Foundation | COMPLETED | 12 Phase 1 ORM models (UUID PKs, UTC timestamps, FKs, indexes), Alembic `0001_initial_schema` reversible migration |
+| 3.3 Database Foundation | COMPLETED | 12 Phase 1 ORM models + `sandbox_approvals` (`0002_sandbox_approvals`) |
 | 3.4 Auth & Authorization | COMPLETED | bcrypt, JWT, expiration, RBAC (`viewer`, `investigator`, `approver`, `admin`), workspace isolation, dev seed (`investigator`, `approver`), `ALLOW_SELF_APPROVAL=false` |
-| 3.5 Frontend Foundation | COMPLETED | Vite + React + TS + Tailwind + React Router + TanStack Query + Prettier/ESLint, Layout + ErrorBoundary + 6 pages |
-| 3.6 Docker Infrastructure | COMPLETED | All 9 Compose services built, started, healthy (`api`, `frontend`, `postgres`, `sandbox-postgres`, `redis`, `orders-api-sandbox`, `sandbox-executor`, `prometheus`, `otel-collector`); DB isolation, migrations, seed, and Prometheus scraping verified |
+| 3.5 Frontend Foundation | COMPLETED | Vite + React + TS + Tailwind + React Router + TanStack Query + Prettier/ESLint, Layout + ErrorBoundary + 7 pages (incl. Sandbox Lab) |
+| 3.6 Docker Infrastructure | COMPLETED | All Compose services built, started, and healthy; dedicated host ports (`15173`, `18000`, `13000`, `13001`) |
 | 3.7 LLM Provider Foundation | COMPLETED | LiteLLM `LLMGateway` with OpenAI default, budgets, timeout, retries, tool calling, structured output, mocked unit tests |
-| 3.8 Observability Foundation | COMPLETED | OpenTelemetry tracing, Prometheus `/metrics`, PostgreSQL persistence for runs/steps/tool_calls/audit_logs, credential redaction |
+| 3.8 Observability Foundation | COMPLETED | OpenTelemetry tracing, Prometheus `/metrics`, PostgreSQL persistence, credential redaction |
 | 3.9 CI Quality Gates | COMPLETED | GitHub Actions CI (`ruff`, `mypy`, `alembic --sql`, `pytest`, `eslint`, `prettier`, `tsc`, `vite build`, `compose build`) |
+
+## Phase 2 — Sandbox & Incident Simulation (`COMPLETED`)
+
+| Area | Status | Notes |
+|---|---|---|
+| Orders API Sandbox & Migrations | COMPLETED | `customers`, `products`, `orders`, `order_items` + `0001_orders_schema` on `sandbox-postgres` |
+| Deterministic Seeder | COMPLETED | `small`, `default` (`10k` customers, `100k` orders, `299,706` items), and `perf` profiles via `asyncpg` `COPY` |
+| Inventory Dependency Service | COMPLETED | `inventory-service-sandbox` (`8003`) for `INC-004` |
+| Fault Framework & Executor | COMPLETED | `INC-001`–`INC-005`, lifecycle state machine, TTL auto-reset, internal token auth, allowlist |
+| Bounded Load Generator | COMPLETED | `asyncio` + `httpx` with concurrency/RPS/duration caps & percentiles |
+| Git & Ground-Truth Fixtures | COMPLETED | `scripts/init-git-fixture.py` (6 commits + `deployments.json`), `fixtures/evaluation/incident_scenarios.json` |
+| Backend & Frontend Sandbox Lab | COMPLETED | Approval-gated activation (`ALLOW_SELF_APPROVAL=false`), audit logs, Sandbox Lab UI |
+| Scenario Validation (`INC-001`–`005`) | COMPLETED | All 5 scenarios passed end-to-end (`scripts/validate-scenarios.py`) |
