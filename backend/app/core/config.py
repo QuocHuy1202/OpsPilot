@@ -1,0 +1,81 @@
+"""Application settings loaded from environment variables."""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Typed configuration for OpsPilot backend services."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: Literal["development", "test", "staging"] = "development"
+    app_host: str = "0.0.0.0"  # noqa: S104
+    app_port: int = 8000
+    log_level: str = "INFO"
+    cors_origins: str = "http://localhost:5173,http://localhost:3000"
+
+    # Security & approval policy (fail-closed defaults)
+    jwt_secret_key: str = Field(default="CHANGE_ME_DEV_ONLY_UNSAFE", repr=False)
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60
+    webhook_signing_secret: str = Field(default="CHANGE_ME_WEBHOOK_SECRET", repr=False)
+    internal_sandbox_token: str = Field(default="CHANGE_ME_SANDBOX_TOKEN", repr=False)
+
+    allow_self_approval: bool = False
+    require_approval_for_mutations: bool = True
+    allow_production_mutations: bool = False
+
+    # Databases & queue
+    database_url: str = Field(
+        default="postgresql+psycopg://opspilot:CHANGE_ME@postgres:5432/opspilot",
+        repr=False,
+    )
+    sandbox_database_url: str = Field(
+        default="postgresql+psycopg://sandbox:CHANGE_ME@sandbox-postgres:5432/orders_sandbox",
+        repr=False,
+    )
+    redis_url: str = "redis://redis:6379/0"
+
+    # LLM configuration (via LiteLLM)
+    llm_provider: str = "openai"
+    llm_model: str = ""
+    eval_llm_model: str = ""
+    llm_api_base: str = ""
+    llm_api_key: str = Field(default="", repr=False)
+    llm_timeout_seconds: int = 30
+    llm_max_retries: int = 2
+
+    # Agent budgets
+    max_tool_calls: int = 15
+    max_iterations: int = 8
+    tool_timeout_seconds: int = 15
+    investigation_timeout_seconds: int = 120
+    max_run_tokens: int = 20000
+    max_run_cost_usd: float = 0.25
+
+    # Git fixture
+    git_fixture_path: str = "/fixtures/demo-repo"
+
+    # Observability
+    otel_service_name: str = "opspilot-api"
+    otel_exporter_otlp_endpoint: str = ""
+    langfuse_enabled: bool = False
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Parse comma-separated CORS origins."""
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached application settings instance."""
+    return Settings()
