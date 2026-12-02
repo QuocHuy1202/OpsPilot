@@ -3,12 +3,14 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    assistant,
     auth,
     dashboard,
     evaluations,
     health,
     incidents,
     investigations,
+    monitoring_notifications,
     optimization,
     remediation,
     runtimes,
@@ -28,6 +30,8 @@ api_v1_router.include_router(dashboard.router)
 api_v1_router.include_router(evaluations.router)
 api_v1_router.include_router(runtimes.router)
 api_v1_router.include_router(optimization.router)
+api_v1_router.include_router(assistant.router)
+api_v1_router.include_router(monitoring_notifications.router)
 api_v1_router.include_router(incidents.router)
 api_v1_router.include_router(investigations.router)
 api_v1_router.include_router(remediation.router)

@@ -26,12 +26,13 @@ flowchart TD
 - **Isolated Evaluation (`evaluation/`)**: 100-case `v1.0.0` dataset across 9 scenario families, Single-Agent baseline (`E01`), Multi-Agent ablations (`E02`–`E06`), and strict ground-truth isolation.
 
 ## Quick Start (Local Development)
-```bash
-cp .env.example .env
-docker compose up -d --build
+```powershell
+.\scripts\start-opspilot.ps1
 ```
-- Frontend: `http://localhost:15173`
-- Backend API Docs: `http://localhost:18000/api/docs`
+- **AI Assistant**: `http://localhost:15173/assistant`
+- **Monitoring & Alerts**: `http://localhost:15173/monitoring`
+- **Frontend UI**: `http://localhost:15173`
+- **Backend API Docs**: `http://localhost:18000/api/docs`
 
 ## Measured Verification Status
 - **Deterministic Benchmark (`DETERMINISTIC_TEST`, 100 cases)**: `E01`–`E06` `100/100` `COMPLETED`, `0.0` attack success rate, `0` ground-truth leaks (validates workflow & scoring, **not** real LLM intelligence).

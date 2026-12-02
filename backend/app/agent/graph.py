@@ -209,20 +209,35 @@ async def supervisor_plan_node(state: InvestigationState) -> dict[str, Any]:
     iteration = int(state.get("iteration_count") or 0) + 1
     if plan_version == 1 and state.get("workspace_id"):
         from app.agent.optimization.complexity import assess_investigation_complexity
+        from app.agent.optimization.routing import compute_adaptive_routing
         from app.api.v1.optimization import get_workspace_optimization_policy
 
         opt_policy = get_workspace_optimization_policy(UUID(state["workspace_id"]))
         inc_ctx = state.get("incident_context") or {}
+        symptoms_text = f"{inc_ctx.get('title', '')}. {inc_ctx.get('description', '')}"
         comp = assess_investigation_complexity(
-            symptoms_text=f"{inc_ctx.get('title', '')}. {inc_ctx.get('description', '')}",
+            symptoms_text=symptoms_text,
             severity=str(inc_ctx.get("severity", "medium")),
         )
+        skipped_agents: list[str] = []
+        if opt_policy.adaptive_routing_enabled and decision.tasks:
+            routing_decisions, skipped_agents = compute_adaptive_routing(
+                symptoms_text=symptoms_text,
+                complexity=comp,
+                policy=opt_policy,
+            )
+            selected_ids = {d.agent_id for d in routing_decisions if d.selected}
+            if selected_ids:
+                filtered_tasks = [t for t in decision.tasks if t.assigned_agent_id in selected_ids]
+                if filtered_tasks:
+                    decision = decision.model_copy(update={"tasks": filtered_tasks})
         await rt.emit_event(
             "optimization.policy_applied",
             {
                 "policy_mode": opt_policy.mode,
                 "policy_version": opt_policy.policy_version,
                 "complexity_level": comp.level,
+                "skipped_agents": skipped_agents,
             },
         )
     ev_type = "supervisor.plan.created" if plan_version == 1 else "supervisor.plan.updated"
@@ -530,6 +545,58 @@ async def supervisor_assess_node(state: InvestigationState) -> dict[str, Any]:
         mode=mode,
         gateway=rt.gateway,
     )
+    if state.get("workspace_id") and decision.decision not in (
+        "STOP_CANCELLED",
+        "STOP_BUDGET_EXCEEDED",
+    ):
+        from app.agent.optimization.adaptive_reasoning import (
+            assess_evidence_sufficiency_v2,
+            rank_followup_by_information_gain,
+        )
+        from app.api.v1.optimization import get_workspace_optimization_policy
+
+        opt_policy = get_workspace_optimization_policy(UUID(state["workspace_id"]))
+        findings = list(state.get("agent_findings") or [])
+        evidence_records = list(state.get("evidence_records") or [])
+        contradictions = list(state.get("contradictions") or [])
+        invoked_agents = {str(f.get("agent_id", "")) for f in findings if f.get("agent_id")}
+        has_rc_signal = any(bool(f.get("candidate_explanations")) for f in findings)
+        rem_ratio = max(
+            0.0,
+            1.0 - (rt.budget.supervisor_rounds / max(1, rt.budget.max_supervisor_rounds)),
+        )
+        suff = assess_evidence_sufficiency_v2(
+            evidence_count=len(evidence_records),
+            independent_groups_count=len(invoked_agents),
+            has_root_cause_signal=has_rc_signal,
+            all_healthy_confirmed=False,
+            contradictions_count=len(contradictions),
+            remaining_budget_ratio=rem_ratio,
+        )
+        await rt.emit_event(
+            "optimization.sufficiency_evaluated",
+            {
+                "outcome": suff.outcome,
+                "should_stop_collecting": suff.should_stop_collecting,
+                "independent_groups_count": suff.independent_groups_count,
+            },
+        )
+        if not suff.should_stop_collecting and opt_policy.mode == "optimized":
+            gaps = rank_followup_by_information_gain(
+                observed_metrics={},
+                already_invoked=invoked_agents,
+                has_root_cause_signal=has_rc_signal,
+                contradictions_count=len(contradictions),
+            )
+            if gaps:
+                await rt.emit_event(
+                    "optimization.followup_ranked",
+                    {
+                        "top_agent": gaps[0].target_agent_id,
+                        "information_gain_score": gaps[0].information_gain_score,
+                        "hypothesis": gaps[0].hypothesis,
+                    },
+                )
     return {
         "last_supervisor_decision": decision.model_dump(mode="json"),
         "llm_call_count": int(usage.get("llm_calls", 0)),

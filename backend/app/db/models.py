@@ -782,3 +782,319 @@ class MemoryFeedbackRecord(Base, UUIDPrimaryKeyMixin):
         default=utc_now,
         nullable=False,
     )
+
+
+class ConversationRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Durable user-owned conversational Assistant session (Phase 13)."""
+
+    __tablename__ = "conversations"
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    project_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("projects.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    title: Mapped[str] = mapped_column(String(240), default="New Operations Chat", nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="ACTIVE", index=True, nullable=False)
+    service_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    active_investigation_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("investigations.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    preferred_runtime: Mapped[str] = mapped_column(
+        String(40), default="deterministic_test", nullable=False
+    )
+    summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    resource_links_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ConversationMessageRecord(Base, UUIDPrimaryKeyMixin):
+    """Persisted turn in a conversational Assistant thread (Phase 13)."""
+
+    __tablename__ = "conversation_messages"
+
+    conversation_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("conversations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    role: Mapped[str] = mapped_column(String(24), nullable=False)
+    content: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    content_blocks_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, nullable=False
+    )
+    evidence_refs_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, nullable=False
+    )
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
+    run_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+
+
+class AssistantRunRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Durable lifecycle state of an Assistant turn execution (Phase 13)."""
+
+    __tablename__ = "assistant_runs"
+
+    conversation_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("conversations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    status: Mapped[str] = mapped_column(String(32), default="QUEUED", index=True, nullable=False)
+    intent: Mapped[str] = mapped_column(String(48), default="GENERAL_CONVERSATION", nullable=False)
+    intent_provenance: Mapped[str] = mapped_column(
+        String(48), default="DETERMINISTIC_ROUTER", nullable=False
+    )
+    execution_mode: Mapped[str] = mapped_column(
+        String(40), default="deterministic_test", nullable=False
+    )
+    workflow_selected: Mapped[str] = mapped_column(
+        String(48), default="DIRECT_RESPONSE", nullable=False
+    )
+    linked_investigation_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("investigations.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    waiting_instruction: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AssistantEventRecord(Base, UUIDPrimaryKeyMixin):
+    """Ordered SSE event log for AssistantRun reconnect & Last-Event-ID recovery."""
+
+    __tablename__ = "assistant_events"
+
+    run_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("assistant_runs.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    seq: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+
+
+class MonitoringRuleRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Versioned deterministic monitoring rule (Phase 13)."""
+
+    __tablename__ = "monitoring_rules"
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    project_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("projects.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    service_name: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    metric_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    comparison: Mapped[str] = mapped_column(String(16), default="gt", nullable=False)
+    threshold: Mapped[float] = mapped_column(Float, nullable=False)
+    evaluation_interval_seconds: Mapped[int] = mapped_column(Integer, default=60, nullable=False)
+    observation_window_seconds: Mapped[int] = mapped_column(Integer, default=300, nullable=False)
+    min_samples: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    consecutive_violations_required: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    severity: Mapped[str] = mapped_column(String(24), default="medium", nullable=False)
+    cooldown_seconds: Mapped[int] = mapped_column(Integer, default=300, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    auto_investigation_policy: Mapped[str] = mapped_column(
+        String(48), default="NOTIFY_ONLY", nullable=False
+    )
+    rule_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    created_by: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+
+class MonitoringAlertRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Deduplicated monitoring alert lifecycle record (Phase 13)."""
+
+    __tablename__ = "monitoring_alerts"
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    rule_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("monitoring_rules.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    service_name: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="FIRING", index=True, nullable=False)
+    severity: Mapped[str] = mapped_column(String(24), default="medium", nullable=False)
+    summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    observed_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    threshold_value: Mapped[float] = mapped_column(Float, nullable=False)
+    sample_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    linked_incident_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("incidents.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    linked_investigation_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("investigations.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    first_observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    last_observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ScheduledJobRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Durable application-level scheduled job with distributed lock fields (Phase 13)."""
+
+    __tablename__ = "scheduled_jobs"
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    job_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    service_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    interval_seconds: Mapped[int] = mapped_column(Integer, default=300, nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC", nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    max_retries: Mapped[int] = mapped_column(Integer, default=2, nullable=False)
+    next_run_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, index=True, nullable=False
+    )
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lock_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    config_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_by: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+
+class ScheduledJobRunRecord(Base, UUIDPrimaryKeyMixin):
+    """Execution history for a durable scheduled job (Phase 13)."""
+
+    __tablename__ = "scheduled_job_runs"
+
+    job_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("scheduled_jobs.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    status: Mapped[str] = mapped_column(String(24), default="RUNNING", nullable=False)
+    attempt: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(
+        String(128), unique=True, index=True, nullable=False
+    )
+    summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    output_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class NotificationRecord(Base, UUIDPrimaryKeyMixin):
+    """Persistent workspace-scoped in-app notification (Phase 13)."""
+
+    __tablename__ = "notifications"
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    user_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=True,
+    )
+    category: Mapped[str] = mapped_column(String(48), index=True, nullable=False)
+    severity: Mapped[str] = mapped_column(String(24), default="info", nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    resource_type: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    resource_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    deep_link: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    dedup_key: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, index=True, nullable=False
+    )

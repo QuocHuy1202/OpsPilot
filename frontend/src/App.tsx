@@ -8,12 +8,14 @@ import { ThemeProvider } from "./lib/theme-context";
 import { AgentStudioPage } from "./pages/AgentStudioPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
+import { AssistantPage } from "./pages/AssistantPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { EvaluationPage } from "./pages/EvaluationPage";
 import { IncidentsPage } from "./pages/IncidentsPage";
 import { InvestigationsPage } from "./pages/InvestigationsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MemoryPage } from "./pages/MemoryPage";
+import { MonitoringPage } from "./pages/MonitoringPage";
 import { ObservabilityPage } from "./pages/ObservabilityPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { SandboxLabPage } from "./pages/SandboxLabPage";
@@ -57,6 +59,8 @@ export default function App() {
                 <Route path="/login" element={<LoginPage />} />
                 <Route element={<ProtectedRoutes />}>
                   <Route path="/" element={<DashboardPage />} />
+                  <Route path="/assistant" element={<AssistantPage />} />
+                  <Route path="/monitoring" element={<MonitoringPage />} />
                   <Route path="/incidents" element={<IncidentsPage />} />
                   <Route path="/investigations" element={<InvestigationsPage />} />
                   <Route path="/approvals" element={<ApprovalsPage />} />

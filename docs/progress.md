@@ -232,3 +232,15 @@
 | Investigation Optimization Telemetry UI | COMPLETED | `api-client.ts` (`getInvestigationOptimization`), `InvestigationsPage.tsx` (complexity, sufficiency, DAG, skipped agents, provenance card) |
 | Tests & Validation Gate | COMPLETED | `test_phase12_1_adaptive_reasoning.py`, `scripts/validate-adaptive-reasoning.py` |
 | Real Antigravity Pilot (`INC-001`) | NOT_RUN | Awaiting user MCP client token & Google AI Pro quota authorization |
+
+## Phase 13: Conversational AI Assistant, Proactive Monitoring & Unified Experience
+| Deliverable | Status | Notes |
+|---|---|---|
+| Phase 12.1 Production Graph Quality Gate | COMPLETED | `graph.py` wired with `compute_adaptive_routing`, `assess_evidence_sufficiency_v2`, `rank_followup_by_information_gain` |
+| ADR-0017 & Phase 13 Docs | COMPLETED | `docs/adr/0017-conversational-assistant-and-proactive-monitoring.md` + 8 Phase 13 docs + `README.md` |
+| DB Migration (`0008_phase13_assistant_monitoring`) | COMPLETED | `conversations`, `conversation_messages`, `assistant_runs`, `assistant_events`, `monitoring_rules`, `monitoring_alerts`, `scheduled_jobs`, `scheduled_job_runs`, `notifications` |
+| Conversational Assistant (`app/assistant/`) | COMPLETED | 19 intents (`DETERMINISTIC_ROUTER`), bounded context, smallest-workflow router, idempotency, ownership isolation, SSE `Last-Event-ID`, `WAITING_FOR_USER` MCP mode |
+| Proactive Monitoring, Scheduler & Notifications | COMPLETED | Deterministic anomaly detection, alert deduplication, `NOTIFY_ONLY` default, distributed-locked scheduled jobs in worker, persistent notifications & reports |
+| Frontend (`/assistant`, `/monitoring`, Bell) | COMPLETED | `AssistantPage.tsx`, `MonitoringPage.tsx`, `Layout.tsx` notification bell + unread count |
+| Tests & Validation Scripts | COMPLETED | `test_phase13_assistant_monitoring.py`, `scripts/validate-phase13.py` (5 deterministic validators) |
+| Real Antigravity Pilot & Playwright E2E | BLOCKED | `agy`/`codex` CLIs `NOT_INSTALLED`, `playwright` not installed; awaiting Antigravity MCP session + quota authorization |
