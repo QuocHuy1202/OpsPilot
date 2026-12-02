@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { AgentGraphCanvas } from "../components/AgentGraphCanvas";
 import { EmptyState, ErrorState, LoadingState } from "../components/StateViews";
 import { apiClient, ApiClientError } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
+import { useInvestigationStream } from "../lib/use-investigation-stream";
 
 const TERMINAL_STATES = new Set([
   "COMPLETED",
@@ -55,6 +57,27 @@ export function InvestigationsPage() {
     queryFn: () => apiClient.getInvestigationTimeline(activeWorkspaceId!, activeInv!.id),
     enabled: Boolean(activeWorkspaceId && activeInv?.id),
     refetchInterval: isRunning ? 1500 : false,
+  });
+
+  const graphQuery = useQuery({
+    queryKey: ["investigation-graph", activeWorkspaceId, activeInv?.id],
+    queryFn: () => apiClient.getInvestigationGraph(activeWorkspaceId!, activeInv!.id),
+    enabled: Boolean(activeWorkspaceId && activeInv?.id),
+    refetchInterval: isRunning ? 2500 : false,
+  });
+
+  const { status: streamStatus, events: streamedEvents } = useInvestigationStream({
+    workspaceId: activeWorkspaceId ?? undefined,
+    investigationId: activeInv?.id,
+    enabled: isRunning,
+    onEvent: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["investigation-timeline", activeWorkspaceId, activeInv?.id],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["investigation-graph", activeWorkspaceId, activeInv?.id],
+      });
+    },
   });
 
   const rcaQuery = useQuery({
@@ -244,6 +267,19 @@ export function InvestigationsPage() {
 
           {activeInv && (
             <div className="lg:col-span-3 space-y-5">
+              {graphQuery.data && (
+                <div className="opspilot-card rounded-xl border border-slate-800 bg-slate-900 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-semibold text-slate-100">
+                      Multi-Agent Execution Graph
+                    </h2>
+                    <span className="text-[11px] text-slate-400">
+                      {graphQuery.data.nodes.length} nodes / {graphQuery.data.edges.length} edges
+                    </span>
+                  </div>
+                  <AgentGraphCanvas snapshot={graphQuery.data} />
+                </div>
+              )}
               <div className="rounded-xl border border-slate-800 bg-slate-900 p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -252,7 +288,8 @@ export function InvestigationsPage() {
                         {activeInv.status}
                       </span>
                       <span className="text-xs text-slate-400">
-                        Plan v{activeInv.plan_version} | Mode: {activeInv.execution_mode}
+                        Plan v{activeInv.plan_version} | Mode: {activeInv.execution_mode} | SSE:{" "}
+                        {streamStatus} ({streamedEvents.length} live)
                       </span>
                     </div>
                     <h2 className="mt-2 text-sm font-semibold text-white">{activeInv.objective}</h2>

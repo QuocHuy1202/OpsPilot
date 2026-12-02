@@ -44,12 +44,23 @@ def extract_memories_from_outcome(
     action_id = str(steps[0].get("action_id", "")) if steps else ""
 
     ver_obj = verification_report or {}
-    recovery_cls = str(
-        (ver_obj.get("recovery") or {}).get("classification", "INSUFFICIENT_EVIDENCE")
+    recovery_obj = ver_obj.get("recovery") or {}
+    recovery_cls = str(recovery_obj.get("classification", "INSUFFICIENT_EVIDENCE"))
+    recovery_attr = str(
+        recovery_obj.get(
+            "recovery_attribution",
+            "AGENT_REMEDIATED"
+            if (recovery_cls == "VERIFIED_RECOVERED" and exec_obj.get("status") == "SUCCEEDED")
+            else "RECOVERY_NOT_CONFIRMED",
+        )
     )
 
     outcome_label: OutcomeLabel
-    if recovery_cls == "VERIFIED_RECOVERED":
+    if (
+        recovery_cls == "VERIFIED_RECOVERED"
+        and exec_obj.get("status") == "SUCCEEDED"
+        and recovery_attr in ("AGENT_REMEDIATED", "HUMAN_REMEDIATED")
+    ):
         outcome_label = "VERIFIED_SUCCESS"
     elif exec_obj.get("status") in ("FAILED", "ROLLBACK_FAILED", "ROLLED_BACK") or recovery_cls in (
         "NOT_RECOVERED",
@@ -89,6 +100,7 @@ def extract_memories_from_outcome(
         recovery_classification=recovery_cls,
         evidence_refs=ev_refs,
         outcome_label=outcome_label,
+        recovery_attribution=recovery_attr,
     )
     ep_payload = {
         "type": "EPISODIC",
@@ -128,6 +140,7 @@ def extract_memories_from_outcome(
         recovery_classification=recovery_cls,
         evidence_refs=ev_refs,
         outcome_label=outcome_label,
+        recovery_attribution=recovery_attr,
     )
     if sem_gate.passed and top_cause:
         sem_payload = {
@@ -168,6 +181,7 @@ def extract_memories_from_outcome(
         recovery_classification=recovery_cls,
         evidence_refs=ev_refs,
         outcome_label=outcome_label,
+        recovery_attribution=recovery_attr,
     )
     if proc_gate.passed and action_id:
         proc_payload = {

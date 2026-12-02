@@ -63,6 +63,16 @@
 | Automated Tests & Live Validation | COMPLETED | Backend tests + `scripts/validate-verification.py` & `scripts/validate-memory.py` |
 | Real LLM & Real Embedding Validation | BLOCKED | `LLM_API_KEY` not configured and `MEMORY_EMBEDDINGS_ENABLED=false`; semantic embeddings & autonomous LLM accuracy unverified |
 
+## Phase 8: Multi-Agent Dashboard & Visualization
+| Deliverable | Status | Notes |
+|---|---|---|
+| Phase 7 Quality Gate (`RecoveryAttribution`) | COMPLETED | Added `recovery_attribution` (`AGENT_REMEDIATED`, `HUMAN_REMEDIATED`, `EXTERNAL_RECOVERY`, `EVALUATOR_CLEANUP`, `RECOVERY_NOT_CONFIRMED`) & blocked memory promotion on cleanup/external outcomes |
+| ADR-0011 & Dashboard Docs | COMPLETED | `docs/adr/0011-dashboard-and-visualization.md`, `docs/dashboard-architecture.md`, `docs/dashboard-metrics.md`, `docs/agent-studio.md` |
+| Backend Dashboard & Graph APIs | COMPLETED | `backend/app/api/v1/dashboard.py`: `/dashboard/overview`, `/dashboard/agents`, `/dashboard/services`, `/dashboard/usage`, `/dashboard/search`, `/investigations/{id}/graph`, `/remediation/approvals`, `/observability/summary` |
+| Frontend Shell, Theme & Visualization | COMPLETED | `@xyflow/react` `AgentGraphCanvas`, `recharts` analytics, Dark/Light `ThemeProvider`, grouped sidebar, global search, `useInvestigationStream` SSE hook, Agent Studio, Approvals Inbox, Services, Observability, Analytics |
+| Automated Tests & Live Validation | COMPLETED | `test_dashboard_and_attribution.py`, `DashboardPage.test.tsx` (Vitest), `scripts/validate-dashboard.py` |
+| Real LLM Validation (`--mode litellm`) | BLOCKED | `LLM_API_KEY` not configured; usage analytics honestly reports `UNAVAILABLE_NO_LLM_KEY` / `DETERMINISTIC_TEST_ONLY` |
+
 ## Phase 5: Root Cause Analysis Agent
 | Deliverable | Status | Notes |
 |---|---|---|
@@ -96,3 +106,13 @@
 | DB Migration, APIs, Supervisor Memory & Frontend | COMPLETED | `0007_verification_memory_phase7`, `/verification*` & `/memory*` APIs, `InvestigationsPage` Verification Center, `MemoryPage` (`/memory`) |
 | Automated Tests & Live Validation | COMPLETED | Backend tests + `scripts/validate-verification.py` & `scripts/validate-memory.py` |
 | Real LLM & Real Embedding Validation | BLOCKED | `LLM_API_KEY` not configured and `MEMORY_EMBEDDINGS_ENABLED=false`; semantic embeddings & autonomous LLM accuracy unverified |
+
+## Phase 8: Multi-Agent Dashboard & Visualization
+| Deliverable | Status | Notes |
+|---|---|---|
+| Phase 7 Quality Gate (`RecoveryAttribution`) | COMPLETED | Added `recovery_attribution` (`AGENT_REMEDIATED`, `HUMAN_REMEDIATED`, `EXTERNAL_RECOVERY`, `EVALUATOR_CLEANUP`, `RECOVERY_NOT_CONFIRMED`) & blocked memory promotion on cleanup/external outcomes |
+| ADR-0011 & Dashboard Docs | COMPLETED | `docs/adr/0011-dashboard-and-visualization.md`, `docs/dashboard-architecture.md`, `docs/dashboard-metrics.md`, `docs/agent-studio.md` |
+| Backend Dashboard & Graph APIs | COMPLETED | `backend/app/api/v1/dashboard.py`: `/dashboard/overview`, `/dashboard/agents`, `/dashboard/services`, `/dashboard/usage`, `/dashboard/search`, `/investigations/{id}/graph`, `/remediation/approvals`, `/observability/summary` |
+| Frontend Shell, Theme & Visualization | COMPLETED | `@xyflow/react` `AgentGraphCanvas`, `recharts` analytics, Dark/Light `ThemeProvider`, grouped sidebar, global search, `useInvestigationStream` SSE hook, Agent Studio, Approvals Inbox, Services, Observability, Analytics |
+| Automated Tests & Live Validation | COMPLETED | `test_dashboard_and_attribution.py`, `DashboardPage.test.tsx` (Vitest), `scripts/validate-dashboard.py` |
+| Real LLM Validation (`--mode litellm`) | BLOCKED | `LLM_API_KEY` not configured; usage analytics honestly reports `UNAVAILABLE_NO_LLM_KEY` / `DETERMINISTIC_TEST_ONLY` |

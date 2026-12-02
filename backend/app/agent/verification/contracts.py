@@ -41,6 +41,14 @@ RecoveryClassification = Literal[
     "VERIFICATION_BLOCKED",
 ]
 
+RecoveryAttribution = Literal[
+    "AGENT_REMEDIATED",
+    "HUMAN_REMEDIATED",
+    "EXTERNAL_RECOVERY",
+    "EVALUATOR_CLEANUP",
+    "RECOVERY_NOT_CONFIRMED",
+]
+
 RegressionClassification = Literal[
     "NO_OBSERVED_REGRESSION",
     "SUSPECTED_REGRESSION",
@@ -128,6 +136,7 @@ class RecoveryAssessment(BaseModel):
     """Structured recovery assessment distinguishing action success from sustained recovery."""
 
     classification: RecoveryClassification
+    recovery_attribution: RecoveryAttribution = "RECOVERY_NOT_CONFIRMED"
     action_succeeded: bool = False
     postconditions_met: bool = False
     improvement_observed: bool = False

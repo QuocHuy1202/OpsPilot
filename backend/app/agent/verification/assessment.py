@@ -7,6 +7,7 @@ from app.agent.verification.contracts import (
     IncidentResolutionRecommendation,
     MetricComparison,
     RecoveryAssessment,
+    RecoveryAttribution,
     RecoveryClassification,
     RecurrenceAssessment,
     RegressionAssessment,
@@ -166,14 +167,42 @@ def assess_recovery(
     exec_status = str(exec_obj.get("status", ""))
     elig_status = str((remediation_report.get("eligibility") or {}).get("status", ""))
     post_check = exec_obj.get("post_check") or {}
+    cleanup_flag = bool(
+        remediation_report.get("evaluator_cleanup") or exec_obj.get("evaluator_cleanup")
+    )
+    human_flag = bool(
+        remediation_report.get("human_remediated") or exec_obj.get("human_remediated")
+    )
+    critical_results = [c.result for c in criteria_results if c.critical]
+    all_critical_pass = bool(critical_results) and all(r == "PASS" for r in critical_results)
 
-    if elig_status in ("BLOCKED", "REQUIRES_MORE_EVIDENCE") or not exec_obj:
+    def _non_agent_attribution() -> RecoveryAttribution:
+        if cleanup_flag:
+            return "EVALUATOR_CLEANUP"
+        if human_flag and all_critical_pass:
+            return "HUMAN_REMEDIATED"
+        if all_critical_pass:
+            return "EXTERNAL_RECOVERY"
+        return "RECOVERY_NOT_CONFIRMED"
+
+    if (
+        elig_status in ("BLOCKED", "REQUIRES_MORE_EVIDENCE")
+        or not exec_obj
+        or exec_status != "SUCCEEDED"
+    ):
+        attr = _non_agent_attribution()
+        note = (
+            "Symptoms cleared via evaluator cleanup or external recovery without approved agent execution."
+            if attr in ("EVALUATOR_CLEANUP", "EXTERNAL_RECOVERY")
+            else "Remediation was blocked or did not succeed; verification cannot confirm agent-driven recovery."
+        )
         return RecoveryAssessment(
             classification="VERIFICATION_BLOCKED",
+            recovery_attribution=attr,
             action_succeeded=False,
             postconditions_met=False,
-            summary="Remediation was blocked or not executed; verification cannot confirm recovery.",
-            limitations=["No approved remediation execution occurred."],
+            summary=note,
+            limitations=["No succeeded approved agent remediation execution occurred."],
         )
 
     action_ok = exec_status == "SUCCEEDED"
@@ -182,6 +211,7 @@ def assess_recovery(
     if regression.classification == "CONFIRMED_REGRESSION":
         return RecoveryAssessment(
             classification="REGRESSION_DETECTED",
+            recovery_attribution="RECOVERY_NOT_CONFIRMED",
             action_succeeded=action_ok,
             postconditions_met=post_ok,
             stable_windows_passed=stable_windows_passed,
@@ -193,6 +223,7 @@ def assess_recovery(
     if recurrence.recurrence_detected:
         return RecoveryAssessment(
             classification="NOT_RECOVERED",
+            recovery_attribution="RECOVERY_NOT_CONFIRMED",
             action_succeeded=action_ok,
             postconditions_met=post_ok,
             stable_windows_passed=stable_windows_passed,
@@ -201,12 +232,12 @@ def assess_recovery(
             limitations=["Incident symptoms recurred after initial improvement."],
         )
 
-    critical_results = [c.result for c in criteria_results if c.critical]
     if any(r == "FAIL" for r in critical_results):
         any_pass = any(r == "PASS" for r in critical_results)
         cls: RecoveryClassification = "PARTIALLY_RECOVERED" if any_pass else "NOT_RECOVERED"
         return RecoveryAssessment(
             classification=cls,
+            recovery_attribution="RECOVERY_NOT_CONFIRMED",
             action_succeeded=action_ok,
             postconditions_met=post_ok,
             improvement_observed=any_pass,
@@ -223,6 +254,7 @@ def assess_recovery(
     ):
         return RecoveryAssessment(
             classification="INSUFFICIENT_EVIDENCE",
+            recovery_attribution="RECOVERY_NOT_CONFIRMED",
             action_succeeded=action_ok,
             postconditions_met=post_ok,
             stable_windows_passed=stable_windows_passed,
@@ -239,6 +271,7 @@ def assess_recovery(
     if stable_windows_passed < required_stable_windows:
         return RecoveryAssessment(
             classification="PARTIALLY_RECOVERED",
+            recovery_attribution="RECOVERY_NOT_CONFIRMED",
             action_succeeded=action_ok,
             postconditions_met=post_ok,
             improvement_observed=True,
@@ -252,8 +285,14 @@ def assess_recovery(
             limitations=["Sustained recovery requires consecutive stable observation windows."],
         )
 
+    final_attr: RecoveryAttribution = (
+        "EVALUATOR_CLEANUP"
+        if cleanup_flag
+        else ("HUMAN_REMEDIATED" if human_flag else "AGENT_REMEDIATED")
+    )
     return RecoveryAssessment(
         classification="VERIFIED_RECOVERED",
+        recovery_attribution=final_attr,
         action_succeeded=action_ok,
         postconditions_met=post_ok,
         improvement_observed=True,
