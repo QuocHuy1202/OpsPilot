@@ -35,6 +35,7 @@ from app.observability import (
     configure_orders_otel,
     current_trace_id,
     get_recent_logs,
+    get_recent_traces,
     render_metrics,
     sanitize_log_text,
     utc_iso,
@@ -108,6 +109,9 @@ def create_orders_app() -> FastAPI:
         request_id = request.headers.get("X-Request-ID") or str(uuid4())
         request.state.request_id = request_id
         trace_id = current_trace_id()
+        from opentelemetry import trace as otel_trace
+
+        otel_trace.get_current_span().set_attribute("http.request_id", request_id)
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(request_id=request_id, trace_id=trace_id)
 
@@ -593,6 +597,16 @@ def create_orders_app() -> FastAPI:
     ) -> dict[str, Any]:
         _verify_internal_token(x_sandbox_token)
         return {"items": get_recent_logs(limit=limit, level=level)}
+
+    @app.get("/internal/traces")
+    def read_internal_traces(
+        trace_id: str | None = Query(default=None),
+        request_id: str | None = Query(default=None),
+        limit: int = Query(default=50, ge=1, le=200),
+        x_sandbox_token: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        _verify_internal_token(x_sandbox_token)
+        return {"items": get_recent_traces(trace_id=trace_id, request_id=request_id, limit=limit)}
 
     return app
 

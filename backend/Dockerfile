@@ -5,7 +5,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN addgroup --system appgroup && adduser --system --ingroup appgroup appuser
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends git && \
+    rm -rf /var/lib/apt/lists/* && \
+    addgroup --system appgroup && adduser --system --ingroup appgroup appuser
 
 COPY pyproject.toml ./
 RUN pip install --no-cache-dir --upgrade pip && \

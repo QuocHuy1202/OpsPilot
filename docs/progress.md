@@ -28,3 +28,14 @@
 | Git & Ground-Truth Fixtures | COMPLETED | `scripts/init-git-fixture.py` (6 commits + `deployments.json`), `fixtures/evaluation/incident_scenarios.json` |
 | Backend & Frontend Sandbox Lab | COMPLETED | Approval-gated activation (`ALLOW_SELF_APPROVAL=false`), audit logs, Sandbox Lab UI |
 | Scenario Validation (`INC-001`–`005`) | COMPLETED | All 5 scenarios passed end-to-end (`scripts/validate-scenarios.py`) |
+
+## Phase 3 — Tool Registry & MCP Integration (`COMPLETED`)
+
+| Area | Status | Notes |
+|---|---|---|
+| Tool Contracts, Registry & Gateway | COMPLETED | `ToolRegistry` (20 `read_only` tools), `ToolExecutionGateway` lifecycle, budgets, timeouts, retries, redaction, truncation |
+| DB Migration & Read-Only Role | COMPLETED | `0003_tool_calls_phase3` (nullable `run_id`, provenance columns), `sandbox_readonly` role in `sandbox-postgres` |
+| Providers (Metrics/Logs/DB/Git/Health/Trace) | COMPLETED | Live Prometheus, ring-buffer logs, `sandbox_readonly` Postgres, local Git fixture, HTTP probes, OTel span buffer |
+| MCP Server & LiteLLM Adapter | COMPLETED | Official `mcp` 1.30.0 (`initialize`, `tools/list`, `tools/call`), `to_litellm_tools` + `execute_litellm_tool_call` |
+| REST Tool APIs & Tool Playground | COMPLETED | `/workspaces/{id}/tools*`, `/tool-calls*`, `ToolPlaygroundPage.tsx` (`/tools`) |
+| Automated Tests & Live Validation | COMPLETED | `21 passed` backend tests, frontend lint/format/typecheck/build, `20/20` tools + `5/5` scenarios passed via `scripts/validate-tools.py` |

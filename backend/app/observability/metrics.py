@@ -38,6 +38,42 @@ AGENT_COST_USD_TOTAL = Counter(
     ["model"],
 )
 
+TOOL_INVOCATIONS_TOTAL = Counter(
+    "opspilot_tool_invocations_total",
+    "Total tool invocations by tool name and terminal status",
+    ["tool_name", "status"],
+)
+
+TOOL_DURATION_SECONDS = Histogram(
+    "opspilot_tool_duration_seconds",
+    "Tool execution duration in seconds",
+    ["tool_name"],
+)
+
+TOOL_RETRIES_TOTAL = Counter(
+    "opspilot_tool_retries_total",
+    "Total transient retries performed by tool execution gateway",
+    ["tool_name"],
+)
+
+TOOL_AUTH_FAILURES_TOTAL = Counter(
+    "opspilot_tool_auth_failures_total",
+    "Total tool authorization/policy rejections",
+    ["tool_name", "reason"],
+)
+
+TOOL_BUDGET_REJECTIONS_TOTAL = Counter(
+    "opspilot_tool_budget_rejections_total",
+    "Total tool invocations rejected due to execution budget",
+    ["tool_name"],
+)
+
+TOOL_TRUNCATIONS_TOTAL = Counter(
+    "opspilot_tool_truncations_total",
+    "Total tool outputs truncated due to size limits",
+    ["tool_name"],
+)
+
 
 def record_agent_execution_metrics(
     *,
