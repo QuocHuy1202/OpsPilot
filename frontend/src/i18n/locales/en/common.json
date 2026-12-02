@@ -96,6 +96,8 @@
     "welcomeTitle": "How can I help your operations today?",
     "welcomeBody": "I check live service health, run Multi-Agent root cause investigations, and prepare safe remediation recommendations for human approval.",
     "serviceLabel": "Service",
+    "projectLabel": "Project",
+    "sandboxDefault": "Built-in Sandbox",
     "aiModeLabel": "AI Mode",
     "composerPlaceholder": "Ask OpsPilot anything... (Enter to send, Shift+Enter for newline)",
     "send": "Send",

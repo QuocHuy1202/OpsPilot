@@ -7,6 +7,7 @@ from app.api.v1 import (
     auth,
     dashboard,
     evaluations,
+    external_projects,
     health,
     incidents,
     investigations,
@@ -32,6 +33,7 @@ api_v1_router.include_router(runtimes.router)
 api_v1_router.include_router(optimization.router)
 api_v1_router.include_router(assistant.router)
 api_v1_router.include_router(monitoring_notifications.router)
+api_v1_router.include_router(external_projects.router)
 api_v1_router.include_router(incidents.router)
 api_v1_router.include_router(investigations.router)
 api_v1_router.include_router(remediation.router)

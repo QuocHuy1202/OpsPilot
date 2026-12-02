@@ -1098,3 +1098,90 @@ class NotificationRecord(Base, UUIDPrimaryKeyMixin):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, index=True, nullable=False
     )
+
+
+class ExternalProjectRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Explicitly authorized external project directory / Git repository."""
+
+    __tablename__ = "external_projects"
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    project_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("projects.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    connection_type: Mapped[str] = mapped_column(
+        String(32), default="local_directory", nullable=False
+    )
+    root_path: Mapped[str] = mapped_column(String(512), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(32), default="PENDING_SYNC", index=True, nullable=False
+    )
+    read_only: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    consent_granted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    detected_stack_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    git_summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    telemetry_config_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict, nullable=False
+    )
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+
+class ExternalProjectFileRecord(Base, UUIDPrimaryKeyMixin):
+    """Incremental redacted index of authorized files in an ExternalProject."""
+
+    __tablename__ = "external_project_files"
+
+    external_project_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("external_projects.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    relative_path: Mapped[str] = mapped_column(String(512), index=True, nullable=False)
+    language: Mapped[str] = mapped_column(String(48), default="text", nullable=False)
+    sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    symbols_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    redacted_content: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    indexed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+
+
+class ProjectConnectorSessionRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Host Local Project Connector registration and heartbeat record."""
+
+    __tablename__ = "project_connector_sessions"
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    holder_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    host_os: Mapped[str] = mapped_column(String(64), default="windows", nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="CONNECTED", nullable=False)
+    allowed_roots_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    last_heartbeat_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )

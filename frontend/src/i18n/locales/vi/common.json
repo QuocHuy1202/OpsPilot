@@ -96,6 +96,8 @@
     "welcomeTitle": "Hôm nay tôi có thể giúp gì cho hệ thống của bạn?",
     "welcomeBody": "Tôi có thể kiểm tra sức khỏe dịch vụ, điều tra nguyên nhân gốc rễ qua Multi-Agent, và đề xuất phương án khắc phục chờ bạn phê duyệt.",
     "serviceLabel": "Dịch vụ",
+    "projectLabel": "Dự án",
+    "sandboxDefault": "Môi trường Sandbox mặc định",
     "aiModeLabel": "Chế độ AI",
     "composerPlaceholder": "Nhập câu hỏi hoặc yêu cầu kiểm tra... (Enter để gửi, Shift+Enter để xuống dòng)",
     "send": "Gửi",
