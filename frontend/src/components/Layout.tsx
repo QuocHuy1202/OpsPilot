@@ -9,6 +9,7 @@ import {
   LogOut,
   Settings,
   ShieldCheck,
+  Wrench,
 } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { to: "/projects", label: "Projects", icon: FolderGit2 },
   { to: "/incidents", label: "Incidents", icon: AlertTriangle },
   { to: "/sandbox", label: "Sandbox Lab", icon: FlaskConical },
+  { to: "/tools", label: "Tool Playground", icon: Wrench },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 

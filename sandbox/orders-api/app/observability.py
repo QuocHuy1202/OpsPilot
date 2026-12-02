@@ -16,15 +16,77 @@ from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExport
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor, SimpleSpanProcessor, SpanExporter, SpanExportResult
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 
 from app.config import SandboxOrdersSettings
 
 _TOKEN_RE = re.compile(r"(Bearer\s+)[A-Za-z0-9\-._~+/]+=*", re.IGNORECASE)
 _LOG_BUFFER: deque[dict[str, Any]] = deque(maxlen=1000)
+_SPAN_BUFFER: deque[dict[str, Any]] = deque(maxlen=500)
 _OTEL_INITIALIZED = False
+
+
+class _BoundedRingSpanExporter(SpanExporter):
+    """Exports sanitized OpenTelemetry spans into a bounded in-memory ring buffer."""
+
+    def export(self, spans: Any) -> SpanExportResult:
+        for span in spans:
+            if not isinstance(span, ReadableSpan):
+                continue
+            ctx = span.context
+            parent = span.parent
+            attrs = {}
+            for k, v in (span.attributes or {}).items():
+                if any(s in k.lower() for s in ("auth", "token", "secret", "password", "key")):
+                    attrs[k] = "[REDACTED]"
+                else:
+                    attrs[k] = str(v)[:256]
+            duration_ms = 0.0
+            if span.start_time and span.end_time:
+                duration_ms = round((span.end_time - span.start_time) / 1_000_000.0, 2)
+            _SPAN_BUFFER.append(
+                {
+                    "trace_id": format(ctx.trace_id, "032x") if ctx else "",
+                    "span_id": format(ctx.span_id, "016x") if ctx else "",
+                    "parent_span_id": format(parent.span_id, "016x") if parent else None,
+                    "service_name": str(span.resource.attributes.get("service.name", "orders-api-sandbox")),
+                    "operation_name": span.name,
+                    "start_time_ns": span.start_time,
+                    "duration_ms": duration_ms,
+                    "status": span.status.status_code.name if span.status else "UNSET",
+                    "attributes": attrs,
+                }
+            )
+        return SpanExportResult.SUCCESS
+
+    def shutdown(self) -> None:
+        return None
+
+
+def get_recent_traces(
+    *,
+    trace_id: str | None = None,
+    request_id: str | None = None,
+    limit: int = 50,
+) -> list[dict[str, Any]]:
+    """Return bounded read-only OpenTelemetry spans filtered by trace_id or request_id."""
+    items = list(_SPAN_BUFFER)
+    if trace_id:
+        items = [s for s in items if s["trace_id"] == trace_id]
+    if request_id:
+        matching_traces = {
+            s["trace_id"]
+            for s in items
+            if s["attributes"].get("http.request_id") == request_id
+            or s["attributes"].get("request_id") == request_id
+        }
+        if matching_traces:
+            items = [s for s in items if s["trace_id"] in matching_traces]
+        else:
+            items = []
+    return items[-min(limit, 200) :]
 _PROCESS = psutil.Process(os.getpid())
 
 ORDERS_HTTP_REQUESTS_TOTAL = Counter(
@@ -124,6 +186,7 @@ def configure_orders_otel(app: FastAPI, settings: SandboxOrdersSettings) -> None
     if not _OTEL_INITIALIZED:
         resource = Resource.create({"service.name": settings.otel_service_name})
         provider = TracerProvider(resource=resource)
+        provider.add_span_processor(SimpleSpanProcessor(_BoundedRingSpanExporter()))
         if settings.otel_exporter_otlp_endpoint:
             endpoint = settings.otel_exporter_otlp_endpoint.rstrip("/") + "/v1/traces"
             provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint)))

@@ -234,20 +234,50 @@ class AgentStep(Base, UUIDPrimaryKeyMixin):
 
 
 class ToolCall(Base, UUIDPrimaryKeyMixin):
-    """Redacted tool invocation record for an AgentRun."""
+    """Redacted tool invocation record for manual, MCP, or Agent runs."""
 
     __tablename__ = "tool_calls"
 
-    run_id: Mapped[UUID] = mapped_column(
+    run_id: Mapped[UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("agent_runs.id", ondelete="CASCADE"),
         index=True,
-        nullable=False,
+        nullable=True,
+    )
+    workspace_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=True,
+    )
+    project_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    service_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    incident_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    caller_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
     )
     tool_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    tool_version: Mapped[str] = mapped_column(String(16), default="1.0.0", nullable=False)
+    execution_source: Mapped[str] = mapped_column(String(24), default="rest", nullable=False)
     args_redacted: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    output_summary: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_refs: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    retry_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    truncated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    request_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    trace_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     duration_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=utc_now,

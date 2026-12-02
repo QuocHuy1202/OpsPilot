@@ -152,6 +152,61 @@ export interface LoadTestRun {
   error_message: string | null;
 }
 
+export interface ToolCatalogItem {
+  name: string;
+  version: string;
+  description: string;
+  category: string;
+  risk_class: string;
+  side_effect_class: string;
+  required_permissions: string[];
+  timeout_seconds: number;
+  max_output_bytes: number;
+  supported_scopes: string[];
+  enabled: boolean;
+  input_schema: Record<string, unknown>;
+}
+
+export interface EvidenceRecord {
+  evidence_id: string;
+  source_type: string;
+  source_service: string;
+  collected_at: string;
+  resource_id: string;
+  observation: Record<string, unknown>;
+  source_ref: string;
+  completeness: string;
+}
+
+export interface ToolResultEnvelope {
+  tool_call_id: string;
+  tool_name: string;
+  tool_version: string;
+  status: string;
+  data: Record<string, unknown>;
+  evidence: EvidenceRecord[];
+  error: { code: string; message: string; retryable: boolean } | null;
+  started_at: string;
+  completed_at: string;
+  duration_ms: number;
+  source: string;
+  warnings: string[];
+  truncated: boolean;
+}
+
+export interface ToolCallHistory {
+  id: string;
+  tool_name: string;
+  tool_version: string;
+  execution_source: string;
+  status: string;
+  duration_ms: number;
+  truncated: boolean;
+  evidence_refs: string[];
+  error_code: string | null;
+  started_at: string;
+}
+
 const TOKEN_STORAGE_KEY = "opspilot_access_token";
 
 export function getStoredToken(): string | null {
@@ -286,4 +341,22 @@ export const apiClient = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  listTools: (workspaceId: string, category?: string) =>
+    request<ToolCatalogItem[]>(
+      `/api/v1/workspaces/${workspaceId}/tools${category ? `?category=${encodeURIComponent(category)}` : ""}`,
+    ),
+  executeTool: (
+    workspaceId: string,
+    toolName: string,
+    payload: {
+      arguments: Record<string, unknown>;
+      project_id?: string | null;
+    },
+  ) =>
+    request<ToolResultEnvelope>(`/api/v1/workspaces/${workspaceId}/tools/${toolName}/execute`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listToolCalls: (workspaceId: string) =>
+    request<ToolCallHistory[]>(`/api/v1/workspaces/${workspaceId}/tool-calls`),
 };

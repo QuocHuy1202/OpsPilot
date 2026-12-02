@@ -118,8 +118,15 @@ services:
       INTERNAL_SANDBOX_TOKEN: ${INTERNAL_SANDBOX_TOKEN:-CHANGE_ME_INTERNAL_SANDBOX_TOKEN}
       SANDBOX_EXECUTOR_URL: http://sandbox-executor:8002
       ENABLE_SANDBOX_LAB: ${ENABLE_SANDBOX_LAB:-true}
+      SANDBOX_READONLY_DATABASE_URL: ${SANDBOX_READONLY_DATABASE_URL:-postgresql+asyncpg://sandbox_readonly:CHANGE_ME_SANDBOX_RO_PASSWORD@sandbox-postgres:5432/orders_sandbox}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-http://prometheus:9090}
+      ORDERS_API_SANDBOX_URL: http://orders-api-sandbox:8001
+      INVENTORY_SERVICE_SANDBOX_URL: http://inventory-service-sandbox:8003
+      GIT_FIXTURE_PATH: /fixtures/demo-repo
+      DEPLOYMENTS_FIXTURE_PATH: /fixtures/deployments/deployments.json
     volumes:
       - ./fixtures/git-repo:/fixtures/demo-repo:ro
+      - ./fixtures/deployments:/fixtures/deployments:ro
     ports:
       - "18000:8000"
     depends_on:
@@ -129,6 +136,7 @@ services:
         condition: service_healthy
     networks:
       - backend_net
+      - sandbox_net
     deploy:
       resources:
         limits:

@@ -42,6 +42,10 @@ class Settings(BaseSettings):
         default="postgresql+asyncpg://sandbox:CHANGE_ME@sandbox-postgres:5432/orders_sandbox",
         repr=False,
     )
+    sandbox_readonly_database_url: str = Field(
+        default="postgresql+asyncpg://sandbox_readonly:CHANGE_ME@sandbox-postgres:5432/orders_sandbox",
+        repr=False,
+    )
     redis_url: str = "redis://redis:6379/0"
 
     # Development-only seed credentials (never production defaults)
@@ -67,12 +71,19 @@ class Settings(BaseSettings):
     max_run_tokens: int = 20000
     max_run_cost_usd: float = 0.25
 
-    # Git fixture
+    # Git & deployment fixtures
     git_fixture_path: str = "/fixtures/demo-repo"
+    deployments_fixture_path: str = "/fixtures/deployments/deployments.json"
 
-    # Sandbox control plane
+    # Sandbox control plane & tool providers
     sandbox_executor_url: str = "http://sandbox-executor:8002"
     enable_sandbox_lab: bool = True
+    prometheus_url: str = "http://prometheus:9090"
+    orders_api_sandbox_url: str = "http://orders-api-sandbox:8001"
+    inventory_service_sandbox_url: str = "http://inventory-service-sandbox:8003"
+    tool_max_concurrency: int = 8
+    tool_default_timeout_seconds: float = 10.0
+    tool_max_output_bytes: int = 32768
 
     # Observability
     otel_service_name: str = "opspilot-api"
