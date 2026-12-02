@@ -1,6 +1,6 @@
 """Add Phase 13 Conversational Assistant, Monitoring, Scheduler, and Notification tables.
 
-Revision ID: 0008_phase13_assistant_monitoring
+Revision ID: 0008_phase13_assistant
 Revises: 0007_verification_memory_phase7
 Create Date: 2026-12-02 15:30:00.000000
 """
@@ -10,7 +10,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0008_phase13_assistant_monitoring"
+revision: str = "0008_phase13_assistant"
 down_revision: str | None = "0007_verification_memory_phase7"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
