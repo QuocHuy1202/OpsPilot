@@ -7,6 +7,8 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 AssistantIntent = Literal[
+    "GREETING",
+    "CAPABILITY_QUESTION",
     "GENERAL_CONVERSATION",
     "SYSTEM_HEALTH_CHECK",
     "SERVICE_HEALTH_CHECK",
@@ -110,6 +112,7 @@ class SendMessageRequest(BaseModel):
     service_name: str | None = Field(default=None, max_length=128)
     execution_mode: str | None = Field(default=None, max_length=40)
     external_project_id: UUID | None = None
+    language: str | None = Field(default=None, max_length=8)
 
 
 class ConversationResponse(BaseModel):

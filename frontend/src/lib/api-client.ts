@@ -907,6 +907,7 @@ export const apiClient = {
       service_name?: string;
       execution_mode?: string;
       external_project_id?: string;
+      language?: string;
     },
   ) =>
     request<SendMessageResponse>(
@@ -1023,36 +1024,6 @@ export const apiClient = {
         last_heartbeat_at: string;
       }>
     >(`/api/v1/workspaces/${workspaceId}/external-projects/connector/status`),
-  listExternalProjects: (workspaceId: string) =>
-    request<ExternalProjectItem[]>(`/api/v1/workspaces/${workspaceId}/external-projects`),
-  registerExternalProject: (
-    workspaceId: string,
-    payload: {
-      name: string;
-      connection_type: string;
-      root_path: string;
-      read_only: boolean;
-      consent_granted: boolean;
-    },
-  ) =>
-    request<ExternalProjectItem>(`/api/v1/workspaces/${workspaceId}/external-projects`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
-  testExternalProject: (workspaceId: string, projectId: string) =>
-    request<Record<string, unknown>>(
-      `/api/v1/workspaces/${workspaceId}/external-projects/${projectId}/test`,
-      { method: "POST" },
-    ),
-  disconnectExternalProject: (workspaceId: string, projectId: string) =>
-    request<ExternalProjectItem>(
-      `/api/v1/workspaces/${workspaceId}/external-projects/${projectId}/disconnect`,
-      { method: "POST" },
-    ),
-  getConnectorStatus: (workspaceId: string) =>
-    request<Array<{ holder_id: string; status: string; allowed_roots: string[]; last_heartbeat_at: string }>>(
-      `/api/v1/workspaces/${workspaceId}/external-projects/connector/status`,
-    ),
 };
 
 export interface DashboardOverview {

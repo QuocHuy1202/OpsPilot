@@ -16,13 +16,15 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
+import { AssistantMarkdown } from "../components/ui/AssistantMarkdown";
 import { FriendlyEmptyState, LoadingSkeleton } from "../components/ui/DataState";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { apiClient, type AssistantMessage } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
 
 export function AssistantPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const currentLang = i18n.language.startsWith("en") ? "en" : "vi";
   const { activeWorkspaceId } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -131,6 +133,7 @@ export function AssistantPage() {
         service_name: serviceName,
         execution_mode: runtimeMode,
         external_project_id: externalProjectId || undefined,
+        language: currentLang,
       });
     },
     onSuccess: () => {
@@ -462,7 +465,7 @@ export function AssistantPage() {
                       : "bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
                   }`}
                 >
-                  <div className="whitespace-pre-wrap">{msg.content}</div>
+                  <AssistantMarkdown content={msg.content} />
                   {msg.role === "assistant" && renderMessageBlocks(msg)}
                   {msg.role === "assistant" && (
                     <div className="mt-2 flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-subtle)]/50 text-[11px] text-[var(--text-muted)]">

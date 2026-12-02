@@ -26,6 +26,7 @@ from app.assistant.service import (
     get_owned_conversation,
     list_conversations,
     send_message,
+    submit_external_assistant_response,
     to_message_out,
     to_run_out,
     update_conversation,
@@ -227,6 +228,28 @@ async def api_cancel_run(
         run_id=run_id,
         user_id=member.user_id,
         role_name=member.role.name,
+    )
+
+
+@router.post("/runs/{run_id}/submit-response", response_model=MessageResponse)
+async def api_submit_external_response(
+    workspace_id: UUID,
+    run_id: UUID,
+    payload: SendMessageRequest,
+    member: Annotated[
+        WorkspaceMember,
+        Depends(require_workspace_role("investigator", "approver", "admin")),
+    ],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> MessageResponse:
+    """Submit a real AI-synthesized response from Antigravity/external runtime for a waiting run."""
+    return await submit_external_assistant_response(
+        session,
+        workspace_id=workspace_id,
+        run_id=run_id,
+        user_id=member.user_id,
+        role_name=member.role.name,
+        content=payload.content,
     )
 
 

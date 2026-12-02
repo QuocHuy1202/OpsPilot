@@ -29,21 +29,22 @@ test.describe("OpsPilot Redesigned UI & i18n End-to-End Suite", () => {
     await expect(page.getByText(/How can I help your operations today/i)).toBeVisible();
     await page.screenshot({ path: `${SCREENSHOT_DIR}/after-01-assistant-en.png` });
 
-    // Switch to Vietnamese and verify instant localization without reload
+    // Test Vietnamese greeting ("xin chao") & system health check ("kiểm tra hệ thống xem có ổn không")
     await page.getByRole("button", { name: "VI", exact: true }).click();
     await expect(page.getByText(/Hôm nay tôi có thể giúp gì/i)).toBeVisible();
     await page.screenshot({ path: `${SCREENSHOT_DIR}/after-02-assistant-vi.png` });
 
-    // Submit a real prompt
-    await page.getByRole("button", { name: "EN", exact: true }).click();
-    await page.getByPlaceholder(/Ask OpsPilot anything/i).fill("Check health of orders-api-sandbox");
-    await page.getByRole("button", { name: /^Send$/i }).click();
-    await expect(page.getByText(/Executed `check_service_health`/i)).toBeVisible({
-      timeout: 15_000,
-    });
-    await page.screenshot({ path: `${SCREENSHOT_DIR}/after-03-assistant-chat.png` });
+    await page.getByPlaceholder(/Nhập câu hỏi/i).fill("xin chao");
+    await page.getByRole("button", { name: /^Gửi$/i }).click();
+    await expect(page.getByText(/Xin chào! Tôi là OpsPilot/i)).toBeVisible({ timeout: 15_000 });
 
-    // Overview Dashboard
+    await page.getByPlaceholder(/Nhập câu hỏi/i).fill("kiểm tra hệ thống xem có ổn không");
+    await page.getByRole("button", { name: /^Gửi$/i }).click();
+    await expect(page.getByText(/Đã kiểm tra sức khỏe cho/i)).toBeVisible({ timeout: 15_000 });
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/after-03-assistant-vi-health.png` });
+
+    // Overview Dashboard (switch back to EN for English link assertions)
+    await page.getByRole("button", { name: "EN", exact: true }).click();
     await page.getByRole("link", { name: /Overview/i }).click();
     await expect(page).toHaveURL(/\/overview/);
     await expect(page.getByRole("heading", { name: /System Overview/i })).toBeVisible();

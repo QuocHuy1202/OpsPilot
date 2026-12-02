@@ -20,6 +20,14 @@ from app.assistant.contracts import (
     UpdateConversationRequest,
 )
 from app.assistant.intent_router import classify_intent
+from app.assistant.language import detect_language
+from app.assistant.response_builder import (
+    synthesize_capability,
+    synthesize_clarification,
+    synthesize_greeting,
+    synthesize_system_health,
+    synthesize_tool_response,
+)
 from app.assistant.workflow_router import select_workflow
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.db.models import (
@@ -33,6 +41,7 @@ from app.db.models import (
     InvestigationTaskRecord,
     Project,
     RemediationApprovalRecord,
+    Service,
     WorkspaceMember,
 )
 from app.services.observability_service import record_audit_log
@@ -340,16 +349,26 @@ async def send_message(
         execution_source="rest",
     )
     gateway = get_tool_gateway()
+    lang = detect_language(payload.content, payload.language)
 
-    if resolution.intent == "UNSUPPORTED_REQUEST":
+    if resolution.intent == "GREETING":
+        reply_text = synthesize_greeting(lang, runtime_mode)
+        run.status = "COMPLETED"
+    elif resolution.intent == "CAPABILITY_QUESTION":
+        reply_text = synthesize_capability(lang, runtime_mode)
+        run.status = "COMPLETED"
+    elif resolution.intent == "UNSUPPORTED_REQUEST":
         reply_text = (
-            "I cannot execute destructive infrastructure, arbitrary shell, or production "
+            "Tôi không thể thực hiện thao tác phá hủy hạ tầng, chạy shell tùy ý hay thay đổi production. "
+            "Hãy sử dụng công cụ chẩn đoán chỉ đọc hoặc quy trình phê duyệt khắc phục."
+            if lang == "vi"
+            else "I cannot execute destructive infrastructure, arbitrary shell, or production "
             "mutation requests. Use read-only diagnostics or the human-approved remediation workflow."
         )
         blocks.append(ContentBlock(block_type="text", title="Policy Guard", data={"blocked": True}))
         run.status = "COMPLETED"
     elif resolution.intent == "CLARIFICATION_REQUIRED":
-        reply_text = resolution.clarification_prompt or "Please specify the target service."
+        reply_text = synthesize_clarification(lang)
         blocks.append(
             ContentBlock(
                 block_type="text",
@@ -387,23 +406,88 @@ async def send_message(
                 "summary": f"Static project analysis via {proj_tool}",
             }
         )
-        reply_text = (
-            f"[Static Code Analysis via `{proj_tool}`] Inspected external project "
-            f"`{payload.external_project_id}` (read-only). Runtime telemetry is not inferred from "
-            "source code alone."
+        if runtime_mode == "antigravity_interactive":
+            instruction = (
+                f"Analyze external project {payload.external_project_id} using OpsPilot MCP "
+                f"(static evidence from {proj_tool}) for user question: '{payload.content[:200]}' "
+                f"and submit your {lang.upper()} response to assistant run {run.id}."
+            )
+            run.status = "WAITING_FOR_USER"
+            run.waiting_instruction = instruction
+            reply_text = (
+                f"Đã thu thập dữ liệu tĩnh từ dự án (`{proj_tool}`). Đang chờ **Antigravity AI** "
+                "phân tích và trả lời trực tiếp cho bạn."
+                if lang == "vi"
+                else f"Collected static project evidence (`{proj_tool}`). Waiting for **Antigravity AI** "
+                "to synthesize the analysis."
+            )
+            blocks.append(
+                ContentBlock(
+                    block_type="runtime_waiting",
+                    title="Waiting for Antigravity AI",
+                    data={"run_id": str(run.id), "instruction": instruction, "evidence": proj_res},
+                )
+            )
+        else:
+            reply_text = (
+                f"[Static Code Analysis via `{proj_tool}`] Inspected external project "
+                f"`{payload.external_project_id}` (read-only). Runtime telemetry is not inferred from "
+                "source code alone."
+            )
+            blocks.append(
+                ContentBlock(
+                    block_type="evidence_refs",
+                    title=f"External Project: {proj_tool}",
+                    data={"analysis_scope": "STATIC_INDEX_ONLY", "result": proj_res},
+                )
+            )
+            run.status = "COMPLETED"
+    elif resolution.intent == "SYSTEM_HEALTH_CHECK":
+        svc_rows = (
+            (
+                await session.execute(
+                    select(Service).where(Service.workspace_id == conv.workspace_id).limit(5)
+                )
+            )
+            .scalars()
+            .all()
         )
+        svc_names = [s.name for s in svc_rows] or ["orders-api-sandbox", "inventory-api-sandbox"]
+        checks: list[dict[str, Any]] = []
+        for svc_name in svc_names:
+            res = await gateway.execute(
+                tool_name="check_service_health",
+                raw_args={"service_name": svc_name},
+                context=exec_ctx,
+                session=session,
+            )
+            ev_id = str(res.evidence[0].evidence_id) if res.evidence else f"tool:{res.tool_call_id}"
+            health_val = "unavailable"
+            if res.status == "SUCCESS":
+                raw_st = str((res.data or {}).get("status", "")).lower()
+                health_val = "healthy" if raw_st in ("ok", "healthy", "up") else "degraded"
+            checks.append({"service": svc_name, "health": health_val, "status": res.status})
+            evidence_refs.append(
+                {
+                    "evidence_id": ev_id,
+                    "source": "check_service_health",
+                    "service": svc_name,
+                    "status": res.status,
+                    "summary": health_val,
+                }
+            )
+        reply_text = synthesize_system_health(lang, checks)
         blocks.append(
             ContentBlock(
-                block_type="evidence_refs",
-                title=f"External Project: {proj_tool}",
-                data={"analysis_scope": "STATIC_INDEX_ONLY", "result": proj_res},
+                block_type="service_health",
+                title="System Health Summary",
+                data={"checks": checks},
             )
         )
         run.status = "COMPLETED"
     elif workflow in ("READ_ONLY_TOOL", "DATABASE_DIAGNOSTIC"):
         target_svc = resolution.extracted_service or "orders-api-sandbox"
         tool_map = {
-            "SYSTEM_HEALTH_CHECK": "check_service_health",
             "SERVICE_HEALTH_CHECK": "check_service_health",
             "METRICS_QUERY": "get_service_metrics",
             "LOG_ANALYSIS": "get_service_logs",
@@ -450,8 +534,13 @@ async def send_message(
             "summary": summary_str,
         }
         evidence_refs.append(ev_item)
-        reply_text = (
-            f"Executed `{tool_name}` for `{target_svc}` (status: {res.status}): {summary_str}"
+        reply_text = synthesize_tool_response(
+            lang=lang,
+            intent=resolution.intent,
+            service=target_svc,
+            status=res.status,
+            data=res.data or {},
+            error_msg=res.error.message if res.error else None,
         )
         block_type: Any = (
             "service_health"
@@ -465,8 +554,13 @@ async def send_message(
         blocks.append(
             ContentBlock(
                 block_type=block_type,
-                title=f"{tool_name} ({target_svc})",
-                data={"status": res.status, "summary": summary_str, "output": res.data},
+                title=f"{target_svc}",
+                data={
+                    "tool": tool_name,
+                    "status": res.status,
+                    "summary": summary_str,
+                    "output": res.data,
+                },
             )
         )
         run.status = "COMPLETED"
@@ -700,18 +794,45 @@ async def send_message(
         )
         run.status = "COMPLETED"
     else:
-        reply_text = (
-            "OpsPilot Assistant is ready. Ask me to check service health, inspect logs/metrics/DB, "
-            "investigate an incident, review pending approvals, or search operational memory."
-        )
-        blocks.append(
-            ContentBlock(
-                block_type="text",
-                title="Assistant Response",
-                data={"intent": resolution.intent, "provenance": resolution.provenance},
+        if runtime_mode == "antigravity_interactive":
+            instruction = (
+                f"Respond in {lang.upper()} using Antigravity AI reasoning to user message: "
+                f"'{payload.content[:240]}' for assistant run {run.id} (workspace {conv.workspace_id})."
             )
-        )
-        run.status = "COMPLETED"
+            run.status = "WAITING_FOR_USER"
+            run.waiting_instruction = instruction
+            reply_text = (
+                "Yêu cầu này cần suy luận ngữ nghĩa từ **Antigravity AI**. Vui lòng thực thi hướng dẫn "
+                "bên dưới trong Antigravity IDE để nhận câu trả lời từ AI."
+                if lang == "vi"
+                else "This request requires **Antigravity AI** reasoning. Use the instruction below "
+                "in Antigravity IDE to generate the AI response."
+            )
+            blocks.append(
+                ContentBlock(
+                    block_type="runtime_waiting",
+                    title="Waiting for Antigravity AI",
+                    data={"run_id": str(run.id), "instruction": instruction},
+                )
+            )
+        else:
+            reply_text = (
+                "Tôi chưa rõ yêu cầu cụ thể của bạn (đang ở chế độ kiểm thử ngoại tuyến). "
+                "Hãy chọn chế độ **AI tương tác (Antigravity)** để trò chuyện tự nhiên bằng AI thật, "
+                "hoặc hỏi tôi kiểm tra sức khỏe hệ thống, triển khai gần đây, database, hay điều tra sự cố."
+                if lang == "vi"
+                else "I am in offline test mode and did not match a specific diagnostic workflow. "
+                "Switch to **Interactive AI (Antigravity)** for full AI reasoning, or ask to check "
+                "system health, deployments, database, or investigate an incident."
+            )
+            blocks.append(
+                ContentBlock(
+                    block_type="text",
+                    title="Assistant Guidance",
+                    data={"intent": resolution.intent, "provenance": resolution.provenance},
+                )
+            )
+            run.status = "COMPLETED"
 
     if run.status in (
         "COMPLETED",
@@ -813,3 +934,58 @@ async def cancel_assistant_run(
         await session.commit()
         await session.refresh(run)
     return to_run_out(run)
+
+
+async def submit_external_assistant_response(
+    session: AsyncSession,
+    *,
+    workspace_id: UUID,
+    run_id: UUID,
+    user_id: UUID,
+    role_name: str,
+    content: str,
+    provenance: str = "REAL_EXTERNAL_AGENT_REASONING",
+) -> MessageResponse:
+    """Persist a real AI-synthesized response from Antigravity/external runtime for a waiting run."""
+    run = (
+        await session.execute(
+            select(AssistantRunRecord).where(
+                AssistantRunRecord.id == run_id,
+                AssistantRunRecord.workspace_id == workspace_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if run is None:
+        raise NotFoundError("Assistant run not found")
+    if run.user_id != user_id and role_name != "admin":
+        raise ForbiddenError("Cannot submit response for another user's run")
+
+    msg = ConversationMessageRecord(
+        conversation_id=run.conversation_id,
+        workspace_id=workspace_id,
+        role="assistant",
+        content=content.strip(),
+        content_blocks_json=[
+            {
+                "block_type": "text",
+                "title": "Antigravity AI Response",
+                "data": {"reasoning_provenance": provenance},
+            }
+        ],
+        evidence_refs_json=[],
+        run_id=run.id,
+    )
+    session.add(msg)
+    run.status = "COMPLETED"
+    run.completed_at = datetime.now(UTC)
+    await _append_event(
+        session,
+        run_id=run.id,
+        workspace_id=workspace_id,
+        seq=int(uuid4().int % 100000) + 200,
+        event_type="assistant.message.completed",
+        payload={"provenance": provenance, "status": "COMPLETED"},
+    )
+    await session.commit()
+    await session.refresh(msg)
+    return to_message_out(msg)

@@ -3,6 +3,8 @@
 from app.assistant.contracts import AssistantIntent, WorkflowRoute
 
 _INTENT_TO_WORKFLOW: dict[AssistantIntent, WorkflowRoute] = {
+    "GREETING": "DIRECT_RESPONSE",
+    "CAPABILITY_QUESTION": "DIRECT_RESPONSE",
     "GENERAL_CONVERSATION": "DIRECT_RESPONSE",
     "UNSUPPORTED_REQUEST": "DIRECT_RESPONSE",
     "CLARIFICATION_REQUIRED": "CLARIFY",
