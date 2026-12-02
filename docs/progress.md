@@ -94,6 +94,18 @@
 | Docs, Release Candidate & CI | COMPLETED | `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `ADR-0013`, `docs/deployment.md`, `docs/production-readiness.md`, `README.md` |
 | Real LLM, Embeddings & Browser E2E | BLOCKED | `LLM_API_KEY` not configured; `MEMORY_EMBEDDINGS_ENABLED=false`; Playwright/Chrome DevTools unavailable locally |
 
+## Phase 11: Antigravity & Codex Agent Runtime Integration
+| Deliverable | Status | Notes |
+|---|---|---|
+| Official Runtime Capability Audit | COMPLETED | Verified **Antigravity IDE `1.107.0`** installed on Windows; `agy` CLI & `codex` CLI absent on PATH (`NOT_INSTALLED` / `UNSUPPORTED`) |
+| ADR-0014 & Runtime Docs | COMPLETED | `docs/adr/0014-antigravity-and-codex-agent-runtimes.md`, `docs/ai-runtime-architecture.md`, `docs/antigravity-mcp-setup.md` |
+| `AgentRuntime` Abstraction (`backend/app/agent/runtime/`) | COMPLETED | `DeterministicTestRuntime`, `LiteLLMRuntime`, `AntigravityInteractiveRuntime`, `AntigravityDelegatedRuntime`, `CodexAppServerRuntime`, `AgentRuntimeRegistry` |
+| External Task Leases & MCP Task Tools | COMPLETED | `backend/app/agent/external_tasks/service.py`, `backend/app/api/v1/runtimes.py`, `backend/app/mcp/task_tools.py` (9 task tools + 20 read-only tools), evidence provenance check |
+| Antigravity Skill & Windows Connector | COMPLETED | `.agent/skills/opspilot-investigator/SKILL.md`, `integrations/local-agent-connector/connector.py`, PowerShell setup/probe scripts |
+| Frontend Runtime Settings & Waiting UX | COMPLETED | `SettingsPage.tsx` (probed runtime cards), `InvestigationsPage.tsx` (`WAITING_FOR_USER` Antigravity MCP banner) |
+| Live Antigravity MCP Connectivity | COMPLETED | `scripts/validate-antigravity-integration.py` verified `/runtimes`, `tools/list` (29 MCP tools), and real `check_service_health` MCP call |
+| Real Unattended Delegation & Codex E2E | BLOCKED / NOT_INSTALLED | Standalone `agy` CLI & `codex` CLI not installed on host PATH; `antigravity_interactive` is operational via Antigravity IDE |
+
 ## Phase 5: Root Cause Analysis Agent
 | Deliverable | Status | Notes |
 |---|---|---|
@@ -158,3 +170,15 @@
 | Security & Performance Checks | COMPLETED | `npm audit` (`0` vulnerabilities), bounded load test (`80` reqs, `79.16 rps`, `p50=105.42ms`, `p95=311.52ms`, `0` errors) |
 | Docs, Release Candidate & CI | COMPLETED | `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `ADR-0013`, `docs/deployment.md`, `docs/production-readiness.md`, `README.md` |
 | Real LLM, Embeddings & Browser E2E | BLOCKED | `LLM_API_KEY` not configured; `MEMORY_EMBEDDINGS_ENABLED=false`; Playwright/Chrome DevTools unavailable locally |
+
+## Phase 11: Antigravity & Codex Agent Runtime Integration
+| Deliverable | Status | Notes |
+|---|---|---|
+| Official Runtime Capability Audit | COMPLETED | Verified **Antigravity IDE `1.107.0`** installed on Windows; `agy` CLI & `codex` CLI absent on PATH (`NOT_INSTALLED` / `UNSUPPORTED`) |
+| ADR-0014 & Runtime Docs | COMPLETED | `docs/adr/0014-antigravity-and-codex-agent-runtimes.md`, `docs/ai-runtime-architecture.md`, `docs/antigravity-mcp-setup.md` |
+| `AgentRuntime` Abstraction (`backend/app/agent/runtime/`) | COMPLETED | `DeterministicTestRuntime`, `LiteLLMRuntime`, `AntigravityInteractiveRuntime`, `AntigravityDelegatedRuntime`, `CodexAppServerRuntime`, `AgentRuntimeRegistry` |
+| External Task Leases & MCP Task Tools | COMPLETED | `backend/app/agent/external_tasks/service.py`, `backend/app/api/v1/runtimes.py`, `backend/app/mcp/task_tools.py` (9 task tools + 20 read-only tools), evidence provenance check |
+| Antigravity Skill & Windows Connector | COMPLETED | `.agent/skills/opspilot-investigator/SKILL.md`, `integrations/local-agent-connector/connector.py`, PowerShell setup/probe scripts |
+| Frontend Runtime Settings & Waiting UX | COMPLETED | `SettingsPage.tsx` (probed runtime cards), `InvestigationsPage.tsx` (`WAITING_FOR_USER` Antigravity MCP banner) |
+| Live Antigravity MCP Connectivity | COMPLETED | `scripts/validate-antigravity-integration.py` verified `/runtimes`, `tools/list` (29 MCP tools), and real `check_service_health` MCP call |
+| Real Unattended Delegation & Codex E2E | BLOCKED / NOT_INSTALLED | Standalone `agy` CLI & `codex` CLI not installed on host PATH; `antigravity_interactive` is operational via Antigravity IDE |

@@ -20,6 +20,7 @@ from app.core.deps import require_workspace_role
 from app.core.security import decode_access_token
 from app.db.models import User, WorkspaceMember
 from app.db.session import get_db_session, get_session_factory
+from app.mcp.task_tools import TASK_TOOL_NAMES, call_task_mcp_tool, list_task_mcp_tools
 from app.observability.otel import get_current_trace_id
 from app.tools.catalog import get_tool_gateway, get_tool_registry
 from app.tools.contracts import ExecutionContext
@@ -42,7 +43,7 @@ def build_mcp_server(
     @server.list_tools()  # type: ignore[untyped-decorator, no-untyped-call]
     async def handle_list_tools() -> list[types.Tool]:
         allowed = registry.list_tools(role=context.role)
-        return [
+        tools_out = [
             types.Tool(
                 name=t.name,
                 description=t.description,
@@ -50,12 +51,19 @@ def build_mcp_server(
             )
             for t in allowed
         ]
+        tools_out.extend(list_task_mcp_tools(context.role))
+        return tools_out
 
     @server.call_tool()  # type: ignore[untyped-decorator]
     async def handle_call_tool(
         name: str,
         arguments: dict[str, Any] | None,
     ) -> list[types.TextContent]:
+        if name in TASK_TOOL_NAMES:
+            _, text = await call_task_mcp_tool(
+                name=name, arguments=arguments or {}, context=context, session=session
+            )
+            return [types.TextContent(type="text", text=text)]
         result = await gateway.execute(
             tool_name=name,
             raw_args=arguments or {},
@@ -82,7 +90,44 @@ async def mcp_http_endpoint(
     ],
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> dict[str, Any]:
-    """Authenticated Streamable HTTP JSON-RPC endpoint for MCP initialize, tools/list, tools/call."""
+    """Authenticated Streamable HTTP JSON-RPC endpoint for the 20 read-only diagnostic tools."""
+    return await _handle_mcp_http(
+        workspace_id=workspace_id,
+        request=request,
+        member=member,
+        session=session,
+        include_task_tools=False,
+    )
+
+
+@router.post("/agent")
+async def mcp_agent_http_endpoint(
+    workspace_id: UUID,
+    request: Request,
+    member: Annotated[
+        WorkspaceMember,
+        Depends(require_workspace_role("investigator", "approver", "admin")),
+    ],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
+    """Authenticated Streamable HTTP JSON-RPC endpoint exposing 20 diagnostic + 9 task orchestration tools."""
+    return await _handle_mcp_http(
+        workspace_id=workspace_id,
+        request=request,
+        member=member,
+        session=session,
+        include_task_tools=True,
+    )
+
+
+async def _handle_mcp_http(
+    *,
+    workspace_id: UUID,
+    request: Request,
+    member: WorkspaceMember,
+    session: AsyncSession,
+    include_task_tools: bool,
+) -> dict[str, Any]:
     try:
         body: dict[str, Any] = await request.json()
     except Exception as exc:
@@ -126,16 +171,17 @@ async def mcp_http_endpoint(
 
     if method == "tools/list":
         allowed = registry.list_tools(role=context.role)
-        tools_list = types.ListToolsResult(
-            tools=[
-                types.Tool(
-                    name=t.name,
-                    description=t.description,
-                    inputSchema=t.input_schema.model_json_schema(),
-                )
-                for t in allowed
-            ]
-        )
+        all_tools = [
+            types.Tool(
+                name=t.name,
+                description=t.description,
+                inputSchema=t.input_schema.model_json_schema(),
+            )
+            for t in allowed
+        ]
+        if include_task_tools:
+            all_tools.extend(list_task_mcp_tools(context.role))
+        tools_list = types.ListToolsResult(tools=all_tools)
         return {
             "jsonrpc": "2.0",
             "id": rpc_id,
@@ -150,6 +196,19 @@ async def mcp_http_endpoint(
                 "jsonrpc": "2.0",
                 "id": rpc_id,
                 "error": {"code": -32602, "message": "arguments must be an object"},
+            }
+        if include_task_tools and tool_name in TASK_TOOL_NAMES:
+            is_err, text_payload = await call_task_mcp_tool(
+                name=tool_name, arguments=raw_args, context=context, session=session
+            )
+            call_res = types.CallToolResult(
+                content=[types.TextContent(type="text", text=text_payload)],
+                isError=is_err,
+            )
+            return {
+                "jsonrpc": "2.0",
+                "id": rpc_id,
+                "result": call_res.model_dump(by_alias=True, exclude_none=True),
             }
         result = await gateway.execute(
             tool_name=tool_name,

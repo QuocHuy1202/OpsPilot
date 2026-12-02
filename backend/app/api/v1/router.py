@@ -10,6 +10,7 @@ from app.api.v1 import (
     incidents,
     investigations,
     remediation,
+    runtimes,
     sandbox,
     settings,
     tools,
@@ -24,6 +25,7 @@ api_v1_router.include_router(auth.router)
 api_v1_router.include_router(workspaces.router)
 api_v1_router.include_router(dashboard.router)
 api_v1_router.include_router(evaluations.router)
+api_v1_router.include_router(runtimes.router)
 api_v1_router.include_router(incidents.router)
 api_v1_router.include_router(investigations.router)
 api_v1_router.include_router(remediation.router)

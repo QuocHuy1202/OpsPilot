@@ -267,6 +267,37 @@ export function InvestigationsPage() {
 
           {activeInv && (
             <div className="lg:col-span-3 space-y-5">
+              {activeInv.status === "WAITING_FOR_USER" && (
+                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-100 space-y-2">
+                  <div className="font-semibold text-sm text-amber-300">
+                    Waiting for Antigravity Interactive MCP
+                  </div>
+                  <p>
+                    This investigation is paused in{" "}
+                    <span className="font-mono">WAITING_FOR_USER</span> (not actively running).
+                    Instruct Antigravity IDE:
+                  </p>
+                  <div className="rounded-lg bg-slate-950/80 p-2.5 font-mono text-[11px] text-emerald-300 select-all">
+                    Connect to OpsPilot MCP, claim pending task(s) for investigation {activeInv.id},
+                    run authorized read-only tools, and submit structured findings.
+                  </div>
+                </div>
+              )}
+              {activeInv.status === "WAITING_FOR_USER" && (
+                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-100 space-y-2">
+                  <div className="font-semibold text-sm text-amber-300">
+                    Waiting for Antigravity Interactive MCP
+                  </div>
+                  <p>
+                    This investigation is paused in <span className="font-mono">WAITING_FOR_USER</span>{" "}
+                    (not actively running). Instruct Antigravity IDE:
+                  </p>
+                  <div className="rounded-lg bg-slate-950/80 p-2.5 font-mono text-[11px] text-emerald-300 select-all">
+                    Connect to OpsPilot MCP, claim pending task(s) for investigation {activeInv.id},
+                    run authorized read-only tools, and submit structured findings.
+                  </div>
+                </div>
+              )}
               {graphQuery.data && (
                 <div className="opspilot-card rounded-xl border border-slate-800 bg-slate-900 p-4 space-y-3">
                   <div className="flex items-center justify-between">

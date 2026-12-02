@@ -4,7 +4,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, Query, Request, status
@@ -14,6 +14,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.registry import get_agent_registry
+from app.agent.runtime.contracts import RuntimeExecutionMode
+from app.agent.runtime.registry import get_runtime_registry
 from app.core.config import get_settings
 from app.core.deps import require_workspace_role
 from app.core.exceptions import ConflictError, NotFoundError
@@ -39,7 +41,7 @@ class InvestigationCreateIn(BaseModel):
     """Create a Multi-Agent investigation for an incident."""
 
     objective: str = Field(default="", max_length=1000)
-    execution_mode: Literal["deterministic_test", "litellm"] = "deterministic_test"
+    execution_mode: RuntimeExecutionMode = "deterministic_test"
 
 
 class InvestigationOut(BaseModel):
@@ -184,10 +186,30 @@ async def create_investigation(
             and not settings.llm_api_key
         ):
             raise ConflictError("LLM_MODEL or LLM_API_KEY is not configured for litellm mode")
+    elif payload.execution_mode in (
+        "antigravity_interactive",
+        "antigravity_delegated",
+        "codex_app_server",
+    ):
+        health = await get_runtime_registry().get(payload.execution_mode).check_health()
+        if health.status != "READY":
+            raise ConflictError(
+                f"Runtime '{payload.execution_mode}' is {health.status}: "
+                f"{health.error_message or health.setup_instructions}"
+            )
 
     objective = (
         payload.objective.strip()
         or f"Investigate incident: {incident.title}. {incident.description}"
+    )
+    initial_status = (
+        "WAITING_FOR_USER"
+        if payload.execution_mode == "antigravity_interactive"
+        else (
+            "WAITING_FOR_RUNTIME"
+            if payload.execution_mode in ("antigravity_delegated", "codex_app_server")
+            else "QUEUED"
+        )
     )
     inv = Investigation(
         workspace_id=workspace_id,
@@ -195,13 +217,33 @@ async def create_investigation(
         service_id=incident.service_id,
         incident_id=incident.id,
         initiated_by=member.user_id,
-        status="QUEUED",
+        status=initial_status,
         objective=objective[:1000],
         execution_mode=payload.execution_mode,
         thread_id=f"inv_{uuid4().hex}",
     )
     session.add(inv)
     await session.flush()
+
+    if payload.execution_mode in (
+        "antigravity_interactive",
+        "antigravity_delegated",
+        "codex_app_server",
+    ):
+        for idx, agent_id in enumerate(("metrics_agent", "log_agent", "database_agent"), start=1):
+            session.add(
+                InvestigationTaskRecord(
+                    workspace_id=workspace_id,
+                    investigation_id=inv.id,
+                    task_id=f"ext_{inv.id.hex[:8]}_{idx}",
+                    fingerprint=f"ext:{inv.id.hex[:8]}:{agent_id}",
+                    assigned_agent_id=agent_id,
+                    objective=objective[:500],
+                    status="PENDING",
+                    findings_json={"runtime_mode": payload.execution_mode},
+                    evidence_refs=[],
+                )
+            )
 
     session.add(
         InvestigationEvent(
@@ -221,7 +263,8 @@ async def create_investigation(
         target_id=str(inv.id),
     )
     await session.commit()
-    await enqueue_investigation(inv.id)
+    if inv.execution_mode in ("deterministic_test", "litellm"):
+        await enqueue_investigation(inv.id)
     return _to_inv_out(inv)
 
 
@@ -536,7 +579,8 @@ async def resume_investigation(
         target_id=str(inv.id),
     )
     await session.commit()
-    await enqueue_investigation(inv.id)
+    if inv.execution_mode in ("deterministic_test", "litellm"):
+        await enqueue_investigation(inv.id)
     return _to_inv_out(inv)
 
 
