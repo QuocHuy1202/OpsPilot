@@ -15,9 +15,15 @@ RuntimeExecutionMode = Literal[
 ]
 
 RuntimeStatus = Literal[
+    "INSTALLED",
+    "AUTHENTICATION_REQUIRED",
+    "MCP_CONNECTED",
+    "INTERACTIVE_READY",
+    "AUTONOMOUS_READY",
+    "WAITING_FOR_USER",
+    "READY",
     "NOT_INSTALLED",
     "NOT_AUTHENTICATED",
-    "READY",
     "BUSY",
     "DISCONNECTED",
     "QUOTA_EXHAUSTED",
@@ -47,6 +53,7 @@ class RuntimeHealth(BaseModel):
     status: RuntimeStatus
     installed: bool = False
     authenticated: bool = False
+    autonomous_supported: bool = False
     version: str = ""
     selected_model: str = ""
     active_tasks: int = 0

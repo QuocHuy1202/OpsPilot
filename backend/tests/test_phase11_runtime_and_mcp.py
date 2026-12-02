@@ -10,7 +10,8 @@ async def test_runtime_registry_health_and_fail_closed() -> None:
     reg = get_runtime_registry()
     healths = {h.mode: h for h in await reg.list_health()}
     assert healths["deterministic_test"].status == "READY"
-    assert healths["antigravity_interactive"].status == "READY"
+    assert healths["antigravity_interactive"].status == "INTERACTIVE_READY"
+    assert healths["antigravity_interactive"].autonomous_supported is False
     assert healths["codex_app_server"].status in (
         "UNSUPPORTED",
         "NOT_INSTALLED",
@@ -35,7 +36,10 @@ async def test_antigravity_interactive_investigation_and_mcp_task_lifecycle(
     # 1. Runtimes endpoint returns probed statuses
     rt = await client.get(f"/api/v1/workspaces/{ws_id}/runtimes", headers=headers)
     assert rt.status_code == 200
-    assert any(r["mode"] == "antigravity_interactive" and r["status"] == "READY" for r in rt.json())
+    assert any(
+        r["mode"] == "antigravity_interactive" and r["status"] == "INTERACTIVE_READY"
+        for r in rt.json()
+    )
 
     # 2. Unsupported runtime fails closed (no silent fallback)
     proj_resp = await client.post(

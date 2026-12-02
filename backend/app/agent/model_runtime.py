@@ -221,7 +221,12 @@ async def call_supervisor_model(
     gateway: LLMGateway | None = None,
 ) -> tuple[SupervisorDecision, dict[str, Any]]:
     """Invoke Supervisor via LiteLLM or deterministic test-provider."""
-    if mode == "deterministic_test":
+    if mode in (
+        "deterministic_test",
+        "antigravity_interactive",
+        "antigravity_delegated",
+        "codex_app_server",
+    ):
         return _deterministic_supervisor_decision(context), {
             "llm_calls": 1,
             "input_tokens": 0,
@@ -265,7 +270,12 @@ async def call_critic_model(
     gateway: LLMGateway | None = None,
 ) -> tuple[CriticReviewResult, dict[str, Any]]:
     """Invoke Critic review deterministically or via LiteLLM."""
-    if mode == "deterministic_test":
+    if mode in (
+        "deterministic_test",
+        "antigravity_interactive",
+        "antigravity_delegated",
+        "codex_app_server",
+    ):
         verdict: CriticVerdict
         if evidence_count == 0:
             verdict = "INSUFFICIENT_EVIDENCE"

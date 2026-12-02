@@ -6,6 +6,8 @@ from typing import Any
 from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agent.budget import BudgetManager
@@ -307,17 +309,84 @@ async def run_specialist_node(payload: dict[str, Any]) -> dict[str, Any]:
         deadline_utc=rt.budget.deadline,
     )
 
-    async with rt.session_factory() as session:
-        output, evidence = await runner_fn(
-            task=task,
-            specialist_context=specialist_ctx,
-            base_exec_context=exec_ctx,
-            budget=rt.budget,
-            session=session,
-            mode=str(payload.get("execution_mode", "deterministic_test")),
-            gateway=rt.gateway,
-        )
-        await session.commit()
+    mode = str(payload.get("execution_mode", "deterministic_test"))
+    external_modes = ("antigravity_interactive", "antigravity_delegated", "codex_app_server")
+    if mode in external_modes:
+        from app.agent.contracts import SpecialistOutput
+        from app.db.models import InvestigationTaskRecord
+
+        inv_uuid = UUID(payload["investigation_id"])
+        ws_uuid = UUID(payload["workspace_id"])
+        async with rt.session_factory() as session:
+            existing_task = (
+                await session.execute(
+                    select(InvestigationTaskRecord).where(
+                        InvestigationTaskRecord.investigation_id == inv_uuid,
+                        InvestigationTaskRecord.task_id == task["task_id"],
+                    )
+                )
+            ).scalar_one_or_none()
+            if existing_task is None:
+                existing_task = InvestigationTaskRecord(
+                    investigation_id=inv_uuid,
+                    workspace_id=ws_uuid,
+                    task_id=str(task["task_id"]),
+                    fingerprint=str(
+                        task.get("fingerprint") or f"ext:{inv_uuid.hex[:8]}:{task['task_id']}"
+                    ),
+                    assigned_agent_id=agent_id,
+                    objective=str(task.get("objective", ""))[:500],
+                    status="PENDING",
+                    findings_json={"runtime_mode": mode},
+                    evidence_refs=[],
+                )
+                session.add(existing_task)
+                await session.commit()
+
+            if existing_task.status not in ("COMPLETED", "FAILED", "CANCELLED"):
+                await rt.emit_event(
+                    "external_task.waiting",
+                    {"task_id": task["task_id"], "agent_id": agent_id, "mode": mode},
+                )
+                interrupt({"waiting_for_external_task": task["task_id"], "agent_id": agent_id})
+                # Reload after resume
+                await session.refresh(existing_task)
+
+            fj = dict(existing_task.findings_json or {})
+            output = SpecialistOutput(
+                task_id=existing_task.task_id,
+                agent_id=agent_id,
+                status="COMPLETED" if existing_task.status == "COMPLETED" else "FAILED",
+                observed_facts=list(fj.get("observed_facts") or []),
+                candidate_explanations=list(fj.get("candidate_explanations") or []),
+                missing_information=list(fj.get("additional_evidence_requests") or []),
+                evidence_refs=list(existing_task.evidence_refs or []),
+                tool_calls_used=int(existing_task.tool_calls_used or 0),
+                llm_calls_used=int(existing_task.llm_calls_used or 0),
+                tokens_used=int(existing_task.tokens_used or 0),
+                estimated_cost_usd=float(existing_task.estimated_cost_usd or 0.0),
+            )
+            evidence = [
+                {
+                    "evidence_id": ref,
+                    "source_type": "external_mcp",
+                    "source_name": agent_id,
+                    "summary": str(fj.get("summary", ""))[:240],
+                }
+                for ref in output.evidence_refs
+            ]
+    else:
+        async with rt.session_factory() as session:
+            output, evidence = await runner_fn(
+                task=task,
+                specialist_context=specialist_ctx,
+                base_exec_context=exec_ctx,
+                budget=rt.budget,
+                session=session,
+                mode=mode,
+                gateway=rt.gateway,
+            )
+            await session.commit()
 
     task_record = dict(task)
     task_record["status"] = output.status

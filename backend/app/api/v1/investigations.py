@@ -192,7 +192,7 @@ async def create_investigation(
         "codex_app_server",
     ):
         health = await get_runtime_registry().get(payload.execution_mode).check_health()
-        if health.status != "READY":
+        if health.status not in ("READY", "INTERACTIVE_READY", "AUTONOMOUS_READY", "MCP_CONNECTED"):
             raise ConflictError(
                 f"Runtime '{payload.execution_mode}' is {health.status}: "
                 f"{health.error_message or health.setup_instructions}"
@@ -566,7 +566,7 @@ async def resume_investigation(
 ) -> InvestigationOut:
     """Resume an interrupted investigation from its PostgreSQL checkpoint."""
     inv = await _get_scoped_investigation(session, workspace_id, investigation_id)
-    if inv.status not in ("INTERRUPTED", "FAILED"):
+    if inv.status not in ("INTERRUPTED", "FAILED", "WAITING_FOR_USER", "WAITING_FOR_RUNTIME"):
         raise ConflictError(f"Cannot resume investigation in status '{inv.status}'")
 
     inv.status = "QUEUED"
@@ -579,8 +579,7 @@ async def resume_investigation(
         target_id=str(inv.id),
     )
     await session.commit()
-    if inv.execution_mode in ("deterministic_test", "litellm"):
-        await enqueue_investigation(inv.id)
+    await enqueue_investigation(inv.id)
     return _to_inv_out(inv)
 
 

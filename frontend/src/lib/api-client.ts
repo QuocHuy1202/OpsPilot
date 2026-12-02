@@ -1064,15 +1064,22 @@ export interface RuntimeHealthItem {
   mode: string;
   display_name: string;
   status:
+    | "INSTALLED"
+    | "AUTHENTICATION_REQUIRED"
+    | "MCP_CONNECTED"
+    | "INTERACTIVE_READY"
+    | "AUTONOMOUS_READY"
+    | "WAITING_FOR_USER"
+    | "READY"
     | "NOT_INSTALLED"
     | "NOT_AUTHENTICATED"
-    | "READY"
     | "BUSY"
     | "DISCONNECTED"
     | "QUOTA_EXHAUSTED"
     | "UNSUPPORTED";
   installed: boolean;
   authenticated: boolean;
+  autonomous_supported: boolean;
   version: string;
   selected_model: string;
   active_tasks: number;

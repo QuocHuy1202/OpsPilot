@@ -263,10 +263,38 @@ async def submit_external_task_result(
         metadata={"status": task.status, "evidence_count": len(task.evidence_refs)},
     )
     await session.commit()
+
+    # Check if all external tasks for this investigation have finished
+    remaining = (
+        await session.execute(
+            select(InvestigationTaskRecord.id).where(
+                InvestigationTaskRecord.investigation_id == task.investigation_id,
+                InvestigationTaskRecord.status.in_(
+                    ["PENDING", "CLAIMED", "RUNNING", "WAITING_FOR_USER", "WAITING_FOR_RUNTIME"]
+                ),
+            )
+        )
+    ).all()
+    ready_to_resume = len(remaining) == 0
+    if ready_to_resume:
+        try:
+            from app.workers.investigation_worker import enqueue_investigation
+
+            await enqueue_investigation(task.investigation_id)
+        except Exception as exc:  # noqa: BLE001
+            import structlog
+
+            structlog.get_logger().warning(
+                "external_task_resume_enqueue_skipped",
+                investigation_id=str(task.investigation_id),
+                error=str(exc),
+            )
+
     return {
         "task_id": task.task_id,
         "status": task.status,
         "evidence_refs": task.evidence_refs,
+        "ready_to_resume": ready_to_resume,
     }
 
 
