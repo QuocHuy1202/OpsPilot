@@ -116,7 +116,7 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
     ports:
-      - "8000:8000"
+      - "18000:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -209,9 +209,9 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
-      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:18000}
     ports:
-      - "5173:5173"
+      - "15173:15173"
     depends_on:
       api:
         condition: service_healthy
@@ -228,7 +228,7 @@ services:
     profiles: ["grafana"]
     restart: unless-stopped
     ports:
-      - "3001:3000"
+      - "13001:3000"
     volumes:
       - grafana_data:/var/lib/grafana
     depends_on:
@@ -242,11 +242,11 @@ services:
     profiles: ["langfuse"]
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "13000:3000"
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://opspilot:CHANGE_ME_POSTGRES_PASSWORD@postgres:5432/opspilot}
       NEXTAUTH_SECRET: ${JWT_SECRET_KEY:-CHANGE_ME_DEV_ONLY_UNSAFE}
-      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_URL: http://localhost:13000
       SALT: ${JWT_SECRET_KEY:-CHANGE_ME_DEV_ONLY_UNSAFE}
     depends_on:
       postgres:

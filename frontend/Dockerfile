@@ -10,6 +10,6 @@ RUN npm ci --no-audit --no-fund
 
 COPY --chown=node:node . .
 
-EXPOSE 5173
+EXPOSE 15173
 
 CMD ["npm", "run", "dev"]

@@ -30,8 +30,8 @@ docker compose exec api python -m app.db.seed
 ```
 
 Optional profiles:
-- `docker compose --profile grafana up -d` (Grafana on `http://localhost:3001`)
-- `docker compose --profile langfuse up -d` (Langfuse on `http://localhost:3000`)
+- `docker compose --profile grafana up -d` (Grafana on `http://localhost:13001`)
+- `docker compose --profile langfuse up -d` (Langfuse on `http://localhost:13000`)
 
 ## 3. Local Backend & Frontend Development
 

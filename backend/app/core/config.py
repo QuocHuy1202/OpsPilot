@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     app_host: str = "0.0.0.0"  # noqa: S104
     app_port: int = 8000
     log_level: str = "INFO"
-    cors_origins: str = "http://localhost:5173,http://localhost:3000"
+    cors_origins: str = "http://localhost:15173,http://localhost:13000"
 
     # Security & approval policy (fail-closed defaults)
     jwt_secret_key: str = Field(default="CHANGE_ME_DEV_ONLY_UNSAFE_SECRET_KEY_32B", repr=False)
