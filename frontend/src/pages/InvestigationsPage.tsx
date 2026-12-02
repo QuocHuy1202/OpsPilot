@@ -13,7 +13,7 @@ const TERMINAL_STATES = new Set([
 ]);
 
 export function InvestigationsPage() {
-  const { activeWorkspaceId } = useAuth();
+  const { activeWorkspaceId, user } = useAuth();
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string>("");
   const [actionError, setActionError] = useState<string | null>(null);
@@ -66,6 +66,69 @@ export function InvestigationsPage() {
 
   const rcaReport = rcaQuery.data?.latest_report ?? null;
   const rcaReview = rcaQuery.data?.latest_review ?? null;
+
+  const remQuery = useQuery({
+    queryKey: ["investigation-remediation", activeWorkspaceId, activeInv?.id],
+    queryFn: () => apiClient.getInvestigationRemediation(activeWorkspaceId!, activeInv!.id),
+    enabled: Boolean(activeWorkspaceId && activeInv?.id),
+    refetchInterval: isRunning ? 3000 : false,
+  });
+
+  const remInvalidate = () =>
+    void queryClient.invalidateQueries({
+      queryKey: ["investigation-remediation", activeWorkspaceId, activeInv?.id],
+    });
+
+  const generateRemMutation = useMutation({
+    mutationFn: (invId: string) => apiClient.createRemediationPlan(activeWorkspaceId!, invId),
+    onSuccess: () => {
+      setActionError(null);
+      remInvalidate();
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiClientError ? `${err.code}: ${err.message}` : err.message);
+    },
+  });
+
+  const requestAprMutation = useMutation({
+    mutationFn: (planId: string) =>
+      apiClient.requestRemediationApproval(activeWorkspaceId!, planId),
+    onSuccess: () => {
+      setActionError(null);
+      remInvalidate();
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiClientError ? `${err.code}: ${err.message}` : err.message);
+    },
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: (approvalId: string) =>
+      apiClient.approveRemediation(activeWorkspaceId!, approvalId),
+    onSuccess: () => {
+      setActionError(null);
+      remInvalidate();
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiClientError ? `${err.code}: ${err.message}` : err.message);
+    },
+  });
+
+  const executeRemMutation = useMutation({
+    mutationFn: (planId: string) => apiClient.executeRemediationPlan(activeWorkspaceId!, planId),
+    onSuccess: () => {
+      setActionError(null);
+      remInvalidate();
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiClientError ? `${err.code}: ${err.message}` : err.message);
+    },
+  });
+
+  const remState = remQuery.data ?? null;
+  const latestPlan = remState?.latest_plan ?? null;
+  const latestApproval = remState?.approvals?.[0] ?? null;
+  const latestExecution = remState?.executions?.[0] ?? null;
 
   const cancelMutation = useMutation({
     mutationFn: (id: string) => apiClient.cancelInvestigation(activeWorkspaceId!, id),
@@ -452,6 +515,113 @@ export function InvestigationsPage() {
                           RCA Critic Review: {rcaReview.verdict}
                         </div>
                         <p className="text-slate-400">{rcaReview.rationale}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-slate-900 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-medium text-white">
+                    Remediation Center (Approval-Gated)
+                  </h3>
+                  {rcaReport && (
+                    <button
+                      type="button"
+                      disabled={generateRemMutation.isPending}
+                      onClick={() => generateRemMutation.mutate(activeInv.id)}
+                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+                    >
+                      Generate Remediation Plan
+                    </button>
+                  )}
+                </div>
+
+                {!remState?.has_plan ? (
+                  <EmptyState
+                    title="No remediation plan yet"
+                    description="After RCA completes, generate a risk-assessed remediation plan for independent human approval."
+                  />
+                ) : (
+                  <div className="space-y-3 text-xs">
+                    {remState.eligibility && (
+                      <div className="rounded-lg border border-slate-800 bg-slate-950 p-3">
+                        <div className="font-medium text-white">
+                          Eligibility: {remState.eligibility.status}
+                        </div>
+                        {remState.eligibility.blocking_reasons.length > 0 && (
+                          <div className="text-rose-300 mt-1">
+                            {remState.eligibility.blocking_reasons.join("; ")}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {latestPlan && (
+                      <div className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-medium text-white">
+                            Plan v{latestPlan.plan_version}: {latestPlan.plan_objective}
+                          </span>
+                          <span className="font-mono text-amber-300">
+                            {latestPlan.status} | Risk: {latestPlan.risk_assessment.risk_level}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 font-mono truncate">
+                          Hash: {latestPlan.plan_hash}
+                        </div>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          {latestPlan.status === "READY_FOR_APPROVAL" && (
+                            <button
+                              type="button"
+                              disabled={requestAprMutation.isPending}
+                              onClick={() => requestAprMutation.mutate(latestPlan.plan_id)}
+                              className="rounded bg-amber-600 px-2.5 py-1 text-white hover:bg-amber-500"
+                            >
+                              Request Human Approval
+                            </button>
+                          )}
+                          {latestApproval?.status === "PENDING" && (
+                            <button
+                              type="button"
+                              disabled={
+                                approveMutation.isPending ||
+                                latestApproval.requested_by === user?.id
+                              }
+                              onClick={() => approveMutation.mutate(latestApproval.approval_id)}
+                              className="rounded bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-500 disabled:opacity-50"
+                            >
+                              {latestApproval.requested_by === user?.id
+                                ? "Self-Approval Blocked"
+                                : "Approve Plan"}
+                            </button>
+                          )}
+                          {latestApproval?.status === "APPROVED" && (
+                            <button
+                              type="button"
+                              disabled={executeRemMutation.isPending}
+                              onClick={() => executeRemMutation.mutate(latestPlan.plan_id)}
+                              className="rounded bg-emerald-700 px-2.5 py-1 text-white hover:bg-emerald-600"
+                            >
+                              Execute Approved Plan
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {latestExecution && (
+                      <div className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-1">
+                        <div className="font-medium text-white">
+                          Execution {latestExecution.execution_id}: {latestExecution.status}
+                        </div>
+                        {latestExecution.post_check && (
+                          <div className="text-emerald-300">
+                            Post-check: {latestExecution.post_check.outcome} —{" "}
+                            {latestExecution.post_check.details}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

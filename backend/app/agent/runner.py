@@ -130,7 +130,7 @@ async def run_investigation_by_id(
     try:
         with _TRACER.start_as_current_span("investigation.execute") as span:
             span.set_attribute("investigation.id", str(investigation_id))
-            config = {"configurable": {"thread_id": thread_id}}
+            config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 50}
 
             async def _invoke_graph(cp: Any) -> dict[str, Any]:
                 graph = build_investigation_graph(checkpointer=cp)

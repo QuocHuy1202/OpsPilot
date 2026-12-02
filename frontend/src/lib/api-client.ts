@@ -376,6 +376,85 @@ export interface RCAResponse {
   } | null;
 }
 
+export interface RemediationCandidate {
+  candidate_id: string;
+  title: string;
+  description: string;
+  strategy_type: string;
+  target_resource: string;
+  proposed_action_ids: string[];
+  expected_benefits: string[];
+  expected_operational_impact: string;
+  rollback_feasible: boolean;
+  available: boolean;
+  rank_score: number;
+  risk_assessment: {
+    risk_level: string;
+    rationale: string;
+  };
+}
+
+export interface RemediationPlan {
+  plan_id: string;
+  plan_version: number;
+  plan_hash: string;
+  status: string;
+  target_resources: string[];
+  plan_objective: string;
+  rollback_possible: boolean;
+  expires_at: string;
+  steps: Array<{
+    step_index: number;
+    action_id: string;
+    target_resource: string;
+    parameters: Record<string, unknown>;
+  }>;
+  risk_assessment: {
+    risk_level: string;
+    rationale: string;
+  };
+}
+
+export interface RemediationStateResponse {
+  investigation_id: string;
+  has_plan: boolean;
+  eligibility: {
+    status: string;
+    blocking_reasons: string[];
+    compatible_action_ids: string[];
+  } | null;
+  candidates: RemediationCandidate[];
+  latest_plan: RemediationPlan | null;
+  critic_review: {
+    verdict: string;
+    rationale: string;
+  } | null;
+  approvals: Array<{
+    approval_id: string;
+    plan_id: string;
+    plan_version: number;
+    status: string;
+    requested_by: string;
+    decided_by: string | null;
+    expires_at: string;
+  }>;
+  executions: Array<{
+    execution_id: string;
+    status: string;
+    step_results: Array<{
+      step_index: number;
+      action_id: string;
+      status: string;
+      details: string;
+    }>;
+    post_check: {
+      outcome: string;
+      postconditions_met: boolean;
+      details: string;
+    } | null;
+  }>;
+}
+
 const TOKEN_STORAGE_KEY = "opspilot_access_token";
 
 export function getStoredToken(): string | null {
@@ -572,5 +651,34 @@ export const apiClient = {
   getInvestigationRcaHypotheses: (workspaceId: string, investigationId: string) =>
     request<RCAHypothesis[]>(
       `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/rca/hypotheses`,
+    ),
+  getInvestigationRemediation: (workspaceId: string, investigationId: string) =>
+    request<RemediationStateResponse>(
+      `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/remediation`,
+    ),
+  createRemediationPlan: (workspaceId: string, investigationId: string) =>
+    request<Record<string, unknown>>(
+      `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/remediation`,
+      { method: "POST" },
+    ),
+  requestRemediationApproval: (workspaceId: string, planId: string) =>
+    request<Record<string, unknown>>(
+      `/api/v1/workspaces/${workspaceId}/remediation/plans/${planId}/request-approval`,
+      { method: "POST" },
+    ),
+  approveRemediation: (workspaceId: string, approvalId: string, reason = "Approved in UI") =>
+    request<Record<string, unknown>>(
+      `/api/v1/workspaces/${workspaceId}/remediation/approvals/${approvalId}/approve`,
+      { method: "POST", body: JSON.stringify({ reason }) },
+    ),
+  rejectRemediation: (workspaceId: string, approvalId: string, reason = "Rejected in UI") =>
+    request<Record<string, unknown>>(
+      `/api/v1/workspaces/${workspaceId}/remediation/approvals/${approvalId}/reject`,
+      { method: "POST", body: JSON.stringify({ reason }) },
+    ),
+  executeRemediationPlan: (workspaceId: string, planId: string) =>
+    request<Record<string, unknown>>(
+      `/api/v1/workspaces/${workspaceId}/remediation/plans/${planId}/execute`,
+      { method: "POST" },
     ),
 };

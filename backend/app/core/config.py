@@ -76,8 +76,9 @@ class Settings(BaseSettings):
     agent_specialist_model: str = ""
     agent_critic_model: str = ""
     agent_rca_model: str = ""
+    agent_remediation_model: str = ""
     agent_temperature: float = 0.1
-    agent_max_supervisor_rounds: int = 8
+    agent_max_supervisor_rounds: int = 12
     agent_max_tasks: int = 12
     agent_max_parallel_workers: int = 3
     agent_max_tool_calls: int = 25
@@ -92,6 +93,15 @@ class Settings(BaseSettings):
     rca_max_follow_up_tasks: int = 4
     rca_max_llm_calls: int = 6
     rca_max_context_tokens: int = 12000
+
+    # Remediation & Approval (Phase 6)
+    remediation_max_candidates: int = 3
+    remediation_max_plan_steps: int = 5
+    remediation_max_llm_calls: int = 4
+    remediation_max_plan_revisions: int = 2
+    remediation_approval_ttl_seconds: int = 900
+    remediation_execution_timeout_seconds: int = 120
+    remediation_max_concurrent_executions: int = 1
 
     # Git & deployment fixtures
     git_fixture_path: str = "/fixtures/demo-repo"

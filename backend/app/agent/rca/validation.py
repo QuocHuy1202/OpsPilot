@@ -22,8 +22,9 @@ def validate_rca_deterministically(
     missing: list[str] = []
 
     if not evidence_records or not rca_result.hypotheses:
+        has_fu = bool(rca_result.follow_up_requests)
         return RCAReviewResult(
-            verdict="INSUFFICIENT_EVIDENCE",
+            verdict="REQUEST_MORE_EVIDENCE" if has_fu else "INSUFFICIENT_EVIDENCE",
             explains_symptoms=False,
             evidence_refs_valid=bool(evidence_records),
             causal_explanation_supported=False,
@@ -32,8 +33,14 @@ def validate_rca_deterministically(
             temporal_consistency_ok=True,
             confidence_justified=rca_result.confidence_assessment.confidence_level
             in ("LOW", "INSUFFICIENT_EVIDENCE"),
-            missing_evidence=["Collect telemetry evidence and generate hypotheses"],
-            rationale="Insufficient evidence or no hypotheses generated for root cause analysis.",
+            missing_evidence=[r.missing_evidence_description for r in rca_result.follow_up_requests]
+            or ["Collect telemetry evidence and generate hypotheses"],
+            follow_up_requests=list(rca_result.follow_up_requests),
+            rationale=(
+                "Targeted follow-up investigation requested to collect missing telemetry."
+                if has_fu
+                else "Insufficient evidence or no hypotheses generated for root cause analysis."
+            ),
         )
 
     # 1. Verify all hypothesis & causal graph evidence references exist
@@ -90,14 +97,14 @@ def validate_rca_deterministically(
         rationale = (
             f"Structural validation found {len(unsupported)} issue(s) requiring RCA revision."
         )
+    elif follow_ups and conf.confidence_level in ("LOW", "INSUFFICIENT_EVIDENCE"):
+        verdict = "REQUEST_MORE_EVIDENCE"
+        rationale = "Targeted follow-up investigation requested to resolve missing evidence."
     elif rca_result.rca_status == "INCONCLUSIVE" or (
         conf.confidence_level == "INSUFFICIENT_EVIDENCE"
     ):
         verdict = "INSUFFICIENT_EVIDENCE"
         rationale = "Evidence is insufficient to definitively distinguish competing hypotheses."
-    elif follow_ups and conf.confidence_level in ("LOW", "INSUFFICIENT_EVIDENCE"):
-        verdict = "REQUEST_MORE_EVIDENCE"
-        rationale = "Targeted follow-up investigation requested to resolve missing evidence."
     else:
         verdict = "ACCEPT"
         rationale = (

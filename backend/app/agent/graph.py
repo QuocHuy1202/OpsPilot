@@ -176,7 +176,8 @@ async def validate_tasks_node(state: InvestigationState) -> dict[str, Any]:
         max_tasks=rt.budget.max_tasks,
         already_delegated=rt.budget.delegated_tasks,
     )
-    # Cap batch size to max_parallel_workers
+    # Sort by priority (ascending) and cap batch size to max_parallel_workers
+    created.sort(key=lambda t: int(t.get("priority", 5)))
     batch = created[: rt.budget.max_parallel_workers]
     for task in batch:
         await rt.emit_event(
@@ -282,6 +283,7 @@ async def merge_findings_node(state: InvestigationState) -> dict[str, Any]:
     }
     if decision_type == "REQUEST_ADDITIONAL_EVIDENCE":
         # Clear stale RCA review/follow-up state so Supervisor triggers fresh RCA synthesis
+        updates["rca_status"] = "NOT_STARTED"
         updates["rca_review_result"] = {}
         updates["rca_follow_up_requests"] = []
     return updates

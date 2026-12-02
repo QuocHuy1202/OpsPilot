@@ -2,7 +2,17 @@
 
 from fastapi import APIRouter
 
-from app.api.v1 import auth, health, incidents, investigations, sandbox, settings, tools, workspaces
+from app.api.v1 import (
+    auth,
+    health,
+    incidents,
+    investigations,
+    remediation,
+    sandbox,
+    settings,
+    tools,
+    workspaces,
+)
 from app.mcp.server import router as mcp_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
@@ -11,6 +21,7 @@ api_v1_router.include_router(auth.router)
 api_v1_router.include_router(workspaces.router)
 api_v1_router.include_router(incidents.router)
 api_v1_router.include_router(investigations.router)
+api_v1_router.include_router(remediation.router)
 api_v1_router.include_router(sandbox.router)
 api_v1_router.include_router(tools.router)
 api_v1_router.include_router(mcp_router)

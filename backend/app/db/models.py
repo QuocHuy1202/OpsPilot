@@ -574,3 +574,117 @@ class RCAReviewRecord(Base, UUIDPrimaryKeyMixin):
         default=utc_now,
         nullable=False,
     )
+
+
+class RemediationPlanRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Immutable, versioned, hash-bound remediation execution plan (Phase 6)."""
+
+    __tablename__ = "remediation_plans"
+
+    plan_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    plan_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    investigation_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("investigations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    incident_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    rca_report_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    plan_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(24), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="READY_FOR_APPROVAL", nullable=False)
+    target_resources: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    eligibility_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    candidates_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, nullable=False
+    )
+    plan_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    critic_review_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_by: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class RemediationApprovalRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Human-in-the-loop remediation approval bound to exact plan_id and plan_hash."""
+
+    __tablename__ = "remediation_approvals"
+
+    approval_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    investigation_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("investigations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    plan_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    plan_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    plan_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(24), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="PENDING", nullable=False)
+    requested_by: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    decided_by: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    decision_reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RemediationExecutionRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Persisted remediation execution receipt, step results, and rollback record."""
+
+    __tablename__ = "remediation_executions"
+
+    execution_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    investigation_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("investigations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    plan_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    plan_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    approval_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_resource: Mapped[str] = mapped_column(String(128), nullable=False)
+    execution_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    report_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    executed_by: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+    )

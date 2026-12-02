@@ -62,3 +62,15 @@
 | Frontend RCA View | COMPLETED | `InvestigationsPage.tsx` RCA Overview, Hypothesis Ranking, Causal Graph, Evidence Matrix, Critic Review |
 | Automated Tests & Live Validation | COMPLETED | Backend `35 passed`, frontend build PASS, `scripts/validate-rca.py --mode test-provider` |
 | Real LLM RCA Validation (`--mode litellm`) | BLOCKED | `LLM_API_KEY` not configured; autonomous LLM RCA accuracy unverified |
+
+## Phase 6: Remediation Agent & Human Approval
+| Deliverable | Status | Notes |
+|---|---|---|
+| Phase 5 Quality Gate (`INC-003` & `INC-005`) | COMPLETED | Fixed DB follow-up & EXPLAIN sequential scan parsing; `5/5` scenarios `top1=True` in `test-provider` mode |
+| ADR-0008 & 9th Agent (`remediation_agent`) | COMPLETED | `docs/adr/0008-remediation-agent-and-human-approval.md`, `RemediationAgent` implementing `RemediationAgentInterface` |
+| Remediation Domain & Action Registry | COMPLETED | Eligibility gate, deterministic risk floors, canonical SHA-256 `plan_hash`, preflight, Critic plan review, rollback, `UNKNOWN_OUTCOME` reconciliation |
+| Sandbox Executor Resource Remediation | COMPLETED | `/internal/remediation/execute`, `/rollback`, `/state` separated from `reset_scenario` (`rollback_sandbox_application_version` & `restart_sandbox_service_process` marked `BLOCKED`) |
+| DB Migration, APIs & LangGraph Interrupt | COMPLETED | `0006_remediation_phase6`, 13 `/remediation*` endpoints, atomic `APPROVED -> CONSUMED`, LangGraph `interrupt`/`Command(resume=...)` |
+| Frontend Remediation Center | COMPLETED | `InvestigationsPage.tsx` eligibility, plan hash, self-approval block, independent approve, execute, and post-check UI |
+| Automated Tests & Live Validation | COMPLETED | Backend tests + `scripts/validate-remediation.py --mode test-provider` |
+| Real LLM Validation (`--mode litellm`) | BLOCKED | `LLM_API_KEY` not configured; no paid external calls made |
