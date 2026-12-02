@@ -220,3 +220,15 @@
 | `OPT-01`..`OPT-07` Deterministic Benchmark | COMPLETED | `validation` split (`34` cases): `-59.31%` specialists, `-88.77%` tool calls, `-29.59%` median context bytes (`Top-1`: `1.0` -> `0.8` trade-off documented) |
 | Automated Tests & Live Validation | COMPLETED | `test_phase12_optimization.py`, `scripts/validate-optimization.py`, `scripts/benchmark-optimization.py` |
 | Real-Model Optimization Benchmark | NOT_RUN / BLOCKED | `LLM_API_KEY` not configured; real Antigravity `INC-001` pilot awaiting user MCP connection & quota authorization |
+
+## Phase 12.1: Adaptive Reasoning, Accuracy Recovery & Runtime Quality Gate
+| Deliverable | Status | Notes |
+|---|---|---|
+| ADR-0016 & Error Analysis Docs | COMPLETED | `docs/adr/0016-adaptive-reasoning-and-accuracy-recovery.md`, `docs/adaptive-reasoning.md`, `docs/optimization-error-analysis.md` |
+| Production LangGraph Wiring | COMPLETED | `supervisor_plan_node` & `validate_tasks_node` apply `OptimizationPolicy`, `assess_investigation_complexity`, `deduplicate_task_requests`, `build_validated_task_dag` |
+| Adaptive Multi-Round Reasoning (`adaptive_reasoning.py`) | COMPLETED | `HypothesisGap`, `PlanRevisionRecord`, `rank_followup_by_information_gain()`, `assess_evidence_sufficiency_v2()` |
+| Routing & Cache Isolation Fixes | COMPLETED | Removed false-positive DB triggers in `routing.py`; scoped `ToolResultCache` benchmark keys by `investigation_id` |
+| `OPT-08`..`OPT-11` Accuracy Recovery | COMPLETED | `validation` (`34` cases): `OPT-11` recovered `Top-1=1.0` (`-59.3%` specialists, `-56.1%` tools, `-54.7%` context); held-out `test` (`26` cases): `Top-1=1.0` |
+| Investigation Optimization Telemetry UI | COMPLETED | `api-client.ts` (`getInvestigationOptimization`), `InvestigationsPage.tsx` (complexity, sufficiency, DAG, skipped agents, provenance card) |
+| Tests & Validation Gate | COMPLETED | `test_phase12_1_adaptive_reasoning.py`, `scripts/validate-adaptive-reasoning.py` |
+| Real Antigravity Pilot (`INC-001`) | NOT_RUN | Awaiting user MCP client token & Google AI Pro quota authorization |

@@ -207,6 +207,24 @@ async def supervisor_plan_node(state: InvestigationState) -> dict[str, Any]:
     )
     plan_version = int(state.get("plan_version") or 0) + 1
     iteration = int(state.get("iteration_count") or 0) + 1
+    if plan_version == 1 and state.get("workspace_id"):
+        from app.agent.optimization.complexity import assess_investigation_complexity
+        from app.api.v1.optimization import get_workspace_optimization_policy
+
+        opt_policy = get_workspace_optimization_policy(UUID(state["workspace_id"]))
+        inc_ctx = state.get("incident_context") or {}
+        comp = assess_investigation_complexity(
+            symptoms_text=f"{inc_ctx.get('title', '')}. {inc_ctx.get('description', '')}",
+            severity=str(inc_ctx.get("severity", "medium")),
+        )
+        await rt.emit_event(
+            "optimization.policy_applied",
+            {
+                "policy_mode": opt_policy.mode,
+                "policy_version": opt_policy.policy_version,
+                "complexity_level": comp.level,
+            },
+        )
     ev_type = "supervisor.plan.created" if plan_version == 1 else "supervisor.plan.updated"
     await rt.emit_event(
         ev_type,
@@ -263,6 +281,38 @@ async def validate_tasks_node(state: InvestigationState) -> dict[str, Any]:
     )
     # Sort by priority (ascending) and cap batch size to max_parallel_workers
     created.sort(key=lambda t: int(t.get("priority", 5)))
+    if state.get("workspace_id") and created:
+        from app.agent.optimization.contracts import TaskDAGNode
+        from app.agent.optimization.deduplication import deduplicate_task_requests
+        from app.agent.optimization.task_dag import build_validated_task_dag
+        from app.api.v1.optimization import get_workspace_optimization_policy
+
+        opt_pol = get_workspace_optimization_policy(UUID(state["workspace_id"]))
+        if opt_pol.task_deduplication_enabled:
+            created, _ = deduplicate_task_requests(
+                created,
+                workspace_id=str(state["workspace_id"]),
+                investigation_id=str(state.get("investigation_id", "")),
+            )
+        dag = build_validated_task_dag(
+            [
+                TaskDAGNode(
+                    task_id=str(t["task_id"]),
+                    agent_id=str(t["assigned_agent_id"]),
+                    priority=int(t.get("priority", 1)),
+                    depends_on=[],
+                )
+                for t in created
+            ]
+        )
+        await rt.emit_event(
+            "optimization.dag_validated",
+            {
+                "policy_mode": opt_pol.mode,
+                "critical_path": dag.critical_path,
+                "task_count": len(created),
+            },
+        )
     batch = created[: rt.budget.max_parallel_workers]
     for task in batch:
         await rt.emit_event(

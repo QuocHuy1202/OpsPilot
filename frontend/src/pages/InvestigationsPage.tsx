@@ -87,6 +87,13 @@ export function InvestigationsPage() {
     refetchInterval: isRunning ? 2500 : false,
   });
 
+  const optQuery = useQuery({
+    queryKey: ["investigation-optimization", activeWorkspaceId, activeInv?.id],
+    queryFn: () => apiClient.getInvestigationOptimization(activeWorkspaceId!, activeInv!.id),
+    enabled: Boolean(activeWorkspaceId && activeInv?.id),
+    refetchInterval: isRunning ? 3000 : false,
+  });
+
   const rcaReport = rcaQuery.data?.latest_report ?? null;
   const rcaReview = rcaQuery.data?.latest_review ?? null;
 
@@ -493,6 +500,64 @@ export function InvestigationsPage() {
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {optQuery.data && (
+                <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-medium text-white">
+                      Adaptive Reasoning &amp; Optimization Telemetry
+                    </h3>
+                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                      mode: {optQuery.data.policy.mode} | {optQuery.data.policy.policy_version}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                    <div className="rounded-lg border border-slate-800 bg-slate-950 p-2">
+                      <div className="text-[11px] text-slate-400">Complexity</div>
+                      <div className="font-medium text-white">
+                        {optQuery.data.complexity
+                          ? `${optQuery.data.complexity.level} (budget ${optQuery.data.complexity.recommended_specialist_budget})`
+                          : "—"}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-800 bg-slate-950 p-2">
+                      <div className="text-[11px] text-slate-400">Sufficiency</div>
+                      <div className="font-medium text-white">
+                        {optQuery.data.sufficiency?.outcome ?? "—"}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-800 bg-slate-950 p-2">
+                      <div className="text-[11px] text-slate-400">DAG / Dedup</div>
+                      <div className="font-medium text-white">
+                        {optQuery.data.task_dag
+                          ? `${optQuery.data.task_dag.node_count} nodes (cp ${optQuery.data.task_dag.critical_path_length})`
+                          : "0 nodes"}{" "}
+                        | dedup {optQuery.data.deduplicated_tasks_count}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-800 bg-slate-950 p-2">
+                      <div className="text-[11px] text-slate-400">Skipped Agents</div>
+                      <div className="font-medium text-slate-200 truncate">
+                        {optQuery.data.skipped_agents.length > 0
+                          ? optQuery.data.skipped_agents.join(", ")
+                          : "none"}
+                      </div>
+                    </div>
+                  </div>
+                  {Object.keys(optQuery.data.reasoning_provenance).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {Object.entries(optQuery.data.reasoning_provenance).map(([agent, prov]) => (
+                        <span
+                          key={agent}
+                          className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-300"
+                        >
+                          {agent}: {prov}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
