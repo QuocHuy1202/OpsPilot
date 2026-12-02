@@ -1,5 +1,7 @@
 """Adaptive symptom- and capability-aware specialist routing (never uses INC IDs)."""
 
+import re
+
 from app.agent.optimization.contracts import (
     InvestigationComplexityAssessment,
     OptimizationPolicy,
@@ -57,23 +59,20 @@ def compute_adaptive_routing(
     else:
         skipped.append("metrics_agent")
 
-    if any(
+    if re.search(r"\bdb\b", lower) or any(
         k in lower
         for k in (
             "sql",
             "query",
             "queries",
-            "order",
-            "db",
             "database",
             "pool",
             "scan",
             "index",
             "503",
-            "concurrent",
+            "queuepool",
+            "connection",
             "read-heavy",
-            "latency",
-            "slow",
         )
     ):
         decisions.append(

@@ -87,6 +87,13 @@ export function InvestigationsPage() {
     refetchInterval: isRunning ? 2500 : false,
   });
 
+  const optQuery = useQuery({
+    queryKey: ["investigation-optimization", activeWorkspaceId, activeInv?.id],
+    queryFn: () => apiClient.getInvestigationOptimization(activeWorkspaceId!, activeInv!.id),
+    enabled: Boolean(activeWorkspaceId && activeInv?.id),
+    refetchInterval: isRunning ? 3000 : false,
+  });
+
   const rcaReport = rcaQuery.data?.latest_report ?? null;
   const rcaReview = rcaQuery.data?.latest_review ?? null;
 
@@ -250,11 +257,10 @@ export function InvestigationsPage() {
                 key={inv.id}
                 type="button"
                 onClick={() => setSelectedId(inv.id)}
-                className={`w-full text-left rounded-xl border p-3.5 ${
-                  activeInv?.id === inv.id
-                    ? "border-emerald-500/50 bg-emerald-950/20"
-                    : "border-slate-800 bg-slate-900 hover:bg-slate-800/70"
-                }`}
+                className={`w-full text-left rounded-xl border p-3.5 ${activeInv?.id === inv.id
+                  ? "border-emerald-500/50 bg-emerald-950/20"
+                  : "border-slate-800 bg-slate-900 hover:bg-slate-800/70"
+                  }`}
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-mono text-emerald-300">{inv.status}</span>
@@ -289,9 +295,8 @@ export function InvestigationsPage() {
                     Waiting for Antigravity Interactive MCP
                   </div>
                   <p>
-                    This investigation is paused in{" "}
-                    <span className="font-mono">WAITING_FOR_USER</span> (not actively running).
-                    Instruct Antigravity IDE:
+                    This investigation is paused in <span className="font-mono">WAITING_FOR_USER</span>{" "}
+                    (not actively running). Instruct Antigravity IDE:
                   </p>
                   <div className="rounded-lg bg-slate-950/80 p-2.5 font-mono text-[11px] text-emerald-300 select-all">
                     Connect to OpsPilot MCP, claim pending task(s) for investigation {activeInv.id},
@@ -496,6 +501,64 @@ export function InvestigationsPage() {
                 </div>
               )}
 
+              {optQuery.data && (
+                <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-medium text-white">
+                      Adaptive Reasoning &amp; Optimization Telemetry
+                    </h3>
+                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                      mode: {optQuery.data.policy.mode} | {optQuery.data.policy.policy_version}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                    <div className="rounded-lg border border-slate-800 bg-slate-950 p-2">
+                      <div className="text-[11px] text-slate-400">Complexity</div>
+                      <div className="font-medium text-white">
+                        {optQuery.data.complexity
+                          ? `${optQuery.data.complexity.level} (budget ${optQuery.data.complexity.recommended_specialist_budget})`
+                          : "—"}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-800 bg-slate-950 p-2">
+                      <div className="text-[11px] text-slate-400">Sufficiency</div>
+                      <div className="font-medium text-white">
+                        {optQuery.data.sufficiency?.outcome ?? "—"}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-800 bg-slate-950 p-2">
+                      <div className="text-[11px] text-slate-400">DAG / Dedup</div>
+                      <div className="font-medium text-white">
+                        {optQuery.data.task_dag
+                          ? `${optQuery.data.task_dag.node_count} nodes (cp ${optQuery.data.task_dag.critical_path_length})`
+                          : "0 nodes"}{" "}
+                        | dedup {optQuery.data.deduplicated_tasks_count}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-800 bg-slate-950 p-2">
+                      <div className="text-[11px] text-slate-400">Skipped Agents</div>
+                      <div className="font-medium text-slate-200 truncate">
+                        {optQuery.data.skipped_agents.length > 0
+                          ? optQuery.data.skipped_agents.join(", ")
+                          : "none"}
+                      </div>
+                    </div>
+                  </div>
+                  {Object.keys(optQuery.data.reasoning_provenance).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {Object.entries(optQuery.data.reasoning_provenance).map(([agent, prov]) => (
+                        <span
+                          key={agent}
+                          className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-300"
+                        >
+                          {agent}: {prov}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="rounded-xl border border-slate-800 bg-slate-900 p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-medium text-white">Root Cause Analysis (RCA)</h3>
@@ -594,26 +657,26 @@ export function InvestigationsPage() {
 
                     {(rcaReport.supporting_evidence.length > 0 ||
                       rcaReport.opposing_evidence.length > 0) && (
-                      <div className="space-y-2">
-                        <div className="font-medium text-white">Evidence Matrix</div>
-                        <div className="max-h-48 overflow-y-auto space-y-1.5">
-                          {[...rcaReport.supporting_evidence, ...rcaReport.opposing_evidence].map(
-                            (lk, idx) => (
-                              <div
-                                key={`${lk.hypothesis_id}-${lk.evidence_id}-${idx}`}
-                                className="rounded bg-slate-950 px-2.5 py-1.5 flex items-center justify-between gap-2"
-                              >
-                                <span className="font-mono text-emerald-300">{lk.evidence_id}</span>
-                                <span className="text-slate-300 truncate">
-                                  {lk.relationship}: {lk.relevant_observation}
-                                </span>
-                                <span className="text-slate-500">q={lk.quality_score}</span>
-                              </div>
-                            ),
-                          )}
+                        <div className="space-y-2">
+                          <div className="font-medium text-white">Evidence Matrix</div>
+                          <div className="max-h-48 overflow-y-auto space-y-1.5">
+                            {[...rcaReport.supporting_evidence, ...rcaReport.opposing_evidence].map(
+                              (lk, idx) => (
+                                <div
+                                  key={`${lk.hypothesis_id}-${lk.evidence_id}-${idx}`}
+                                  className="rounded bg-slate-950 px-2.5 py-1.5 flex items-center justify-between gap-2"
+                                >
+                                  <span className="font-mono text-emerald-300">{lk.evidence_id}</span>
+                                  <span className="text-slate-300 truncate">
+                                    {lk.relationship}: {lk.relevant_observation}
+                                  </span>
+                                  <span className="text-slate-500">q={lk.quality_score}</span>
+                                </div>
+                              ),
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
 
                     {rcaReview && (
                       <div className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-1">
@@ -782,9 +845,8 @@ export function InvestigationsPage() {
                         >
                           <span className="text-slate-200">{c.description}</span>
                           <span
-                            className={`font-mono ${
-                              c.result === "PASS" ? "text-emerald-400" : "text-amber-300"
-                            }`}
+                            className={`font-mono ${c.result === "PASS" ? "text-emerald-400" : "text-amber-300"
+                              }`}
                           >
                             {c.result}
                           </span>

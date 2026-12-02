@@ -10,6 +10,10 @@ BACKEND_DIR = ROOT / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from app.agent.optimization.adaptive_reasoning import (  # noqa: E402
+    assess_evidence_sufficiency_v2,
+    rank_followup_by_information_gain,
+)
 from app.agent.optimization.complexity import assess_investigation_complexity  # noqa: E402
 from app.agent.optimization.context_compression import compress_context_package  # noqa: E402
 from app.agent.optimization.contracts import OptimizationPolicy  # noqa: E402
@@ -78,6 +82,37 @@ def get_opt_policies() -> dict[str, OptimizationPolicy]:
             context_compression_enabled=True,
             early_stopping_enabled=True,
         ),
+        "OPT-08": OptimizationPolicy(
+            policy_version="opt-08",
+            mode="optimized",
+            adaptive_routing_enabled=True,
+            max_follow_up_rounds=2,
+        ),
+        "OPT-09": OptimizationPolicy(
+            policy_version="opt-09",
+            mode="optimized",
+            adaptive_routing_enabled=True,
+            task_deduplication_enabled=True,
+            max_follow_up_rounds=2,
+        ),
+        "OPT-10": OptimizationPolicy(
+            policy_version="opt-10",
+            mode="optimized",
+            adaptive_routing_enabled=True,
+            task_deduplication_enabled=True,
+            early_stopping_enabled=True,
+            max_follow_up_rounds=3,
+        ),
+        "OPT-11": OptimizationPolicy(
+            policy_version="opt-11",
+            mode="optimized",
+            adaptive_routing_enabled=True,
+            task_deduplication_enabled=True,
+            evidence_caching_enabled=True,
+            context_compression_enabled=True,
+            early_stopping_enabled=True,
+            max_follow_up_rounds=3,
+        ),
     }
 
 
@@ -138,55 +173,107 @@ def run_optimization_experiment(
         raw_logs: list[str] = []
         seen_tools_in_case: set[str] = set()
         groups: set[str] = set()
+        invoked_agents: set[str] = set()
 
-        for t in tasks:
-            aid = str(t["assigned_agent_id"])
+        def _has_rc_signal(obs_list: list[dict[str, Any]]) -> bool:
+            return any(
+                o.get("seq_scan_detected")
+                or o.get("pool_saturated")
+                or o.get("app_exception_spike")
+                or o.get("inventory_unhealthy")
+                or o.get("cpu_saturated")
+                for o in obs_list
+            )
+
+        def _run_agent_tools(
+            aid: str,
+            _case: Any = case,
+            _bundle: dict[str, Any] = bundle,
+            _invoked: set[str] = invoked_agents,
+            _seen: set[str] = seen_tools_in_case,
+            _obs_out: list[dict[str, Any]] = collected_obs,
+            _groups: set[str] = groups,
+            _logs: list[str] = raw_logs,
+        ) -> None:
+            nonlocal total_specialists, total_tool_calls, duplicate_tool_calls
             total_specialists += 1
+            _invoked.add(aid)
             for tool_name in _ROLE_TOOLS.get(aid, []):
-                if tool_name in seen_tools_in_case:
+                if tool_name in _seen:
                     duplicate_tool_calls += 1
-                seen_tools_in_case.add(tool_name)
+                _seen.add(tool_name)
 
                 if policy.evidence_caching_enabled:
                     ckey = cache.build_key(
                         workspace_id="eval-ws",
                         project_id="eval-proj",
-                        service_name=case.affected_service,
+                        service_name=_case.affected_service,
                         tool_name=tool_name,
-                        args={"service": case.affected_service},
+                        args={
+                            "service": _case.affected_service,
+                            "investigation_id": _case.case_id,
+                        },
                         role="investigator",
                     )
                     cached = cache.get(key=ckey)
                     if cached is not None:
-                        collected_obs.append(cached)
-                        groups.add(aid)
+                        _obs_out.append(cached)
+                        _groups.add(aid)
                         continue
 
                 total_tool_calls += 1
-                obs = bundle.get(tool_name)
+                obs = _bundle.get(tool_name)
                 if obs and obs.get("available", True):
-                    collected_obs.append(obs)
-                    groups.add(aid)
+                    _obs_out.append(obs)
+                    _groups.add(aid)
                     if policy.evidence_caching_enabled:
                         cache.put(
                             key=ckey,
                             workspace_id="eval-ws",
-                            service_name=case.affected_service,
+                            service_name=_case.affected_service,
                             value=obs,
                         )
                 if tool_name == "get_service_logs":
-                    raw_logs.extend(["ERROR checkout timeout"] * 6)
+                    _logs.extend(["ERROR checkout timeout"] * 6)
 
-            suff = assess_evidence_sufficiency(
-                evidence_count=len(collected_obs),
-                independent_groups_count=len(groups),
-                contradictions_count=0,
-                remaining_budget_ratio=0.7,
-                policy=policy,
-            )
-            if suff.should_stop_collecting:
-                early_stops += 1
-                break
+        for t in tasks:
+            _run_agent_tools(str(t["assigned_agent_id"]))
+            if policy.early_stopping_enabled and exp_id in ("OPT-06", "OPT-07"):
+                suff = assess_evidence_sufficiency(
+                    evidence_count=len(collected_obs),
+                    independent_groups_count=len(groups),
+                    contradictions_count=0,
+                    remaining_budget_ratio=0.7,
+                    policy=policy,
+                )
+                if suff.should_stop_collecting:
+                    early_stops += 1
+                    break
+
+        # Phase 12.1 Multi-Round Hypothesis-Driven Follow-up for OPT-08..OPT-11
+        if exp_id in ("OPT-08", "OPT-09", "OPT-10", "OPT-11"):
+            for _ in range(policy.max_follow_up_rounds):
+                suff2 = assess_evidence_sufficiency_v2(
+                    evidence_count=len(collected_obs),
+                    independent_groups_count=len(groups),
+                    has_root_cause_signal=_has_rc_signal(collected_obs),
+                    all_healthy_confirmed=bool(bundle.get("all_healthy", False)),
+                    contradictions_count=0,
+                    remaining_budget_ratio=0.6,
+                )
+                if suff2.should_stop_collecting:
+                    early_stops += 1
+                    break
+                obs_metrics = bundle.get("get_service_metrics") or {}
+                gaps = rank_followup_by_information_gain(
+                    observed_metrics=obs_metrics,
+                    already_invoked=invoked_agents,
+                    has_root_cause_signal=_has_rc_signal(collected_obs),
+                    contradictions_count=0,
+                )
+                if not gaps:
+                    break
+                _run_agent_tools(gaps[0].target_agent_id)
 
         _, raw_b, comp_b = compress_context_package(
             raw_logs=raw_logs or ["INFO service check ok"] * 4,

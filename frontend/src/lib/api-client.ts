@@ -863,6 +863,10 @@ export const apiClient = {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
+  getInvestigationOptimization: (workspaceId: string, investigationId: string) =>
+    request<OptimizationTelemetry>(
+      `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/optimization`,
+    ),
 };
 
 export interface DashboardOverview {
@@ -1108,4 +1112,37 @@ export interface OptimizationPolicyConfig {
   max_follow_up_rounds: number;
   cache_ttl_seconds: number;
   safety_controls_locked: boolean;
+}
+
+export interface OptimizationTelemetry {
+  policy: OptimizationPolicyConfig;
+  complexity: {
+    level: string;
+    score: number;
+    recommended_specialist_budget: number;
+    reasons: string[];
+  } | null;
+  routing_decisions: Array<{
+    agent_id: string;
+    selected: boolean;
+    reason: string;
+    priority: number;
+  }>;
+  skipped_agents: string[];
+  task_dag: {
+    node_count: number;
+    edge_count: number;
+    critical_path_length: number;
+    critical_path: string[];
+  } | null;
+  deduplicated_tasks_count: number;
+  cache_hits: number;
+  cache_misses: number;
+  sufficiency: {
+    outcome: string;
+    should_stop_collecting: boolean;
+    independent_groups_count: number;
+    rationale: string;
+  } | null;
+  reasoning_provenance: Record<string, string>;
 }
