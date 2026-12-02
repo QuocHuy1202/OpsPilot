@@ -257,10 +257,11 @@ export function InvestigationsPage() {
                 key={inv.id}
                 type="button"
                 onClick={() => setSelectedId(inv.id)}
-                className={`w-full text-left rounded-xl border p-3.5 ${activeInv?.id === inv.id
-                  ? "border-emerald-500/50 bg-emerald-950/20"
-                  : "border-slate-800 bg-slate-900 hover:bg-slate-800/70"
-                  }`}
+                className={`w-full text-left rounded-xl border p-3.5 ${
+                  activeInv?.id === inv.id
+                    ? "border-emerald-500/50 bg-emerald-950/20"
+                    : "border-slate-800 bg-slate-900 hover:bg-slate-800/70"
+                }`}
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-mono text-emerald-300">{inv.status}</span>
@@ -295,8 +296,9 @@ export function InvestigationsPage() {
                     Waiting for Antigravity Interactive MCP
                   </div>
                   <p>
-                    This investigation is paused in <span className="font-mono">WAITING_FOR_USER</span>{" "}
-                    (not actively running). Instruct Antigravity IDE:
+                    This investigation is paused in{" "}
+                    <span className="font-mono">WAITING_FOR_USER</span> (not actively running).
+                    Instruct Antigravity IDE:
                   </p>
                   <div className="rounded-lg bg-slate-950/80 p-2.5 font-mono text-[11px] text-emerald-300 select-all">
                     Connect to OpsPilot MCP, claim pending task(s) for investigation {activeInv.id},
@@ -657,26 +659,26 @@ export function InvestigationsPage() {
 
                     {(rcaReport.supporting_evidence.length > 0 ||
                       rcaReport.opposing_evidence.length > 0) && (
-                        <div className="space-y-2">
-                          <div className="font-medium text-white">Evidence Matrix</div>
-                          <div className="max-h-48 overflow-y-auto space-y-1.5">
-                            {[...rcaReport.supporting_evidence, ...rcaReport.opposing_evidence].map(
-                              (lk, idx) => (
-                                <div
-                                  key={`${lk.hypothesis_id}-${lk.evidence_id}-${idx}`}
-                                  className="rounded bg-slate-950 px-2.5 py-1.5 flex items-center justify-between gap-2"
-                                >
-                                  <span className="font-mono text-emerald-300">{lk.evidence_id}</span>
-                                  <span className="text-slate-300 truncate">
-                                    {lk.relationship}: {lk.relevant_observation}
-                                  </span>
-                                  <span className="text-slate-500">q={lk.quality_score}</span>
-                                </div>
-                              ),
-                            )}
-                          </div>
+                      <div className="space-y-2">
+                        <div className="font-medium text-white">Evidence Matrix</div>
+                        <div className="max-h-48 overflow-y-auto space-y-1.5">
+                          {[...rcaReport.supporting_evidence, ...rcaReport.opposing_evidence].map(
+                            (lk, idx) => (
+                              <div
+                                key={`${lk.hypothesis_id}-${lk.evidence_id}-${idx}`}
+                                className="rounded bg-slate-950 px-2.5 py-1.5 flex items-center justify-between gap-2"
+                              >
+                                <span className="font-mono text-emerald-300">{lk.evidence_id}</span>
+                                <span className="text-slate-300 truncate">
+                                  {lk.relationship}: {lk.relevant_observation}
+                                </span>
+                                <span className="text-slate-500">q={lk.quality_score}</span>
+                              </div>
+                            ),
+                          )}
                         </div>
-                      )}
+                      </div>
+                    )}
 
                     {rcaReview && (
                       <div className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-1">
@@ -845,8 +847,9 @@ export function InvestigationsPage() {
                         >
                           <span className="text-slate-200">{c.description}</span>
                           <span
-                            className={`font-mono ${c.result === "PASS" ? "text-emerald-400" : "text-amber-300"
-                              }`}
+                            className={`font-mono ${
+                              c.result === "PASS" ? "text-emerald-400" : "text-amber-300"
+                            }`}
                           >
                             {c.result}
                           </span>
