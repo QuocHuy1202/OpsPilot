@@ -6,6 +6,7 @@ import { LoadingState } from "./components/StateViews";
 import { AuthProvider, useAuth } from "./lib/auth-context";
 import { DashboardPage } from "./pages/DashboardPage";
 import { IncidentsPage } from "./pages/IncidentsPage";
+import { InvestigationsPage } from "./pages/InvestigationsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { SandboxLabPage } from "./pages/SandboxLabPage";
@@ -50,6 +51,7 @@ export default function App() {
                 <Route path="/workspaces" element={<WorkspacesPage />} />
                 <Route path="/projects" element={<ProjectsPage />} />
                 <Route path="/incidents" element={<IncidentsPage />} />
+                <Route path="/investigations" element={<InvestigationsPage />} />
                 <Route path="/sandbox" element={<SandboxLabPage />} />
                 <Route path="/tools" element={<ToolPlaygroundPage />} />
                 <Route path="/settings" element={<SettingsPage />} />

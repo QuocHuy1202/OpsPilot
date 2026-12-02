@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "../components/StateViews";
 import { apiClient, ApiClientError } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
 
 export function IncidentsPage() {
   const { activeWorkspaceId } = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [projectId, setProjectId] = useState("");
   const [severity, setSeverity] = useState<"low" | "medium" | "high" | "critical">("medium");
@@ -39,6 +41,20 @@ export function IncidentsPage() {
       setFormError(null);
       void queryClient.invalidateQueries({ queryKey: ["incidents", activeWorkspaceId] });
       void queryClient.invalidateQueries({ queryKey: ["workspace-summary", activeWorkspaceId] });
+    },
+    onError: (err) => {
+      setFormError(err instanceof ApiClientError ? `${err.code}: ${err.message}` : err.message);
+    },
+  });
+
+  const investigateMutation = useMutation({
+    mutationFn: (incidentId: string) =>
+      apiClient.startInvestigation(activeWorkspaceId!, incidentId, {
+        execution_mode: "deterministic_test",
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["investigations", activeWorkspaceId] });
+      navigate("/investigations");
     },
     onError: (err) => {
       setFormError(err instanceof ApiClientError ? `${err.code}: ${err.message}` : err.message);
@@ -149,6 +165,14 @@ export function IncidentsPage() {
                 <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs text-emerald-300">
                   {inc.status}
                 </span>
+                <button
+                  type="button"
+                  disabled={investigateMutation.isPending}
+                  onClick={() => investigateMutation.mutate(inc.id)}
+                  className="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  Investigate
+                </button>
               </div>
             </div>
           ))}
