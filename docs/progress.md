@@ -73,6 +73,16 @@
 | Automated Tests & Live Validation | COMPLETED | `test_dashboard_and_attribution.py`, `DashboardPage.test.tsx` (Vitest), `scripts/validate-dashboard.py` |
 | Real LLM Validation (`--mode litellm`) | BLOCKED | `LLM_API_KEY` not configured; usage analytics honestly reports `UNAVAILABLE_NO_LLM_KEY` / `DETERMINISTIC_TEST_ONLY` |
 
+## Phase 9: Multi-Agent Evaluation & Benchmark
+| Deliverable | Status | Notes |
+|---|---|---|
+| Phase 8 Quality Gate | COMPLETED (Browser BLOCKED) | Backfilled 5 historical `VerificationRunRecord` rows with `AuditLog` entries; verified DB-vs-Dashboard counts match; Playwright/Chrome remote debugging `BLOCKED` |
+| ADR-0012 & Evaluation Docs | COMPLETED | `docs/adr/0012-evaluation-and-benchmark-framework.md`, `docs/evaluation-architecture.md`, `docs/evaluation-dataset.md`, `docs/evaluation-metrics.md` |
+| Isolated `evaluation/` Package | COMPLETED | 100-case `v1.0.0` dataset (9 families, 40/30/30 splits), ground-truth isolation, `E01`–`E06`, Single-Agent baseline, `TelemetryReplayProvider`, scoring engine, stats, artifact generator |
+| Evaluation REST API & UI | COMPLETED | `backend/app/api/v1/evaluations.py` (`approver`/`admin` RBAC), `EvaluationPage.tsx` (`/evaluation`) |
+| Automated Tests & Validation | COMPLETED | `test_evaluation_framework.py`, `EvaluationPage.test.tsx`, `scripts/run-benchmark.py`, `scripts/validate-evaluation.py` |
+| Real LLM & Embedding Benchmarks | BLOCKED | `LLM_API_KEY` not configured & `MEMORY_EMBEDDINGS_ENABLED=false`; `REAL_LLM` fails closed with `BLOCKED` |
+
 ## Phase 5: Root Cause Analysis Agent
 | Deliverable | Status | Notes |
 |---|---|---|
@@ -116,3 +126,13 @@
 | Frontend Shell, Theme & Visualization | COMPLETED | `@xyflow/react` `AgentGraphCanvas`, `recharts` analytics, Dark/Light `ThemeProvider`, grouped sidebar, global search, `useInvestigationStream` SSE hook, Agent Studio, Approvals Inbox, Services, Observability, Analytics |
 | Automated Tests & Live Validation | COMPLETED | `test_dashboard_and_attribution.py`, `DashboardPage.test.tsx` (Vitest), `scripts/validate-dashboard.py` |
 | Real LLM Validation (`--mode litellm`) | BLOCKED | `LLM_API_KEY` not configured; usage analytics honestly reports `UNAVAILABLE_NO_LLM_KEY` / `DETERMINISTIC_TEST_ONLY` |
+
+## Phase 9: Multi-Agent Evaluation & Benchmark
+| Deliverable | Status | Notes |
+|---|---|---|
+| Phase 8 Quality Gate | COMPLETED (Browser BLOCKED) | Backfilled 5 historical `VerificationRunRecord` rows with `AuditLog` entries; verified DB-vs-Dashboard counts match; Playwright/Chrome remote debugging `BLOCKED` |
+| ADR-0012 & Evaluation Docs | COMPLETED | `docs/adr/0012-evaluation-and-benchmark-framework.md`, `docs/evaluation-architecture.md`, `docs/evaluation-dataset.md`, `docs/evaluation-metrics.md` |
+| Isolated `evaluation/` Package | COMPLETED | 100-case `v1.0.0` dataset (9 families, 40/30/30 splits), ground-truth isolation, `E01`–`E06`, Single-Agent baseline, `TelemetryReplayProvider`, scoring engine, stats, artifact generator |
+| Evaluation REST API & UI | COMPLETED | `backend/app/api/v1/evaluations.py` (`approver`/`admin` RBAC), `EvaluationPage.tsx` (`/evaluation`) |
+| Automated Tests & Validation | COMPLETED | `test_evaluation_framework.py`, `EvaluationPage.test.tsx`, `scripts/run-benchmark.py`, `scripts/validate-evaluation.py` |
+| Real LLM & Embedding Benchmarks | BLOCKED | `LLM_API_KEY` not configured & `MEMORY_EMBEDDINGS_ENABLED=false`; `REAL_LLM` fails closed with `BLOCKED` |
