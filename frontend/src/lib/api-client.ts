@@ -856,6 +856,13 @@ export const apiClient = {
         investigationId ? `?investigation_id=${encodeURIComponent(investigationId)}` : ""
       }`,
     ),
+  getOptimizationPolicy: (workspaceId: string) =>
+    request<OptimizationPolicyConfig>(`/api/v1/workspaces/${workspaceId}/optimization/policy`),
+  updateOptimizationPolicy: (workspaceId: string, payload: OptimizationPolicyConfig) =>
+    request<OptimizationPolicyConfig>(`/api/v1/workspaces/${workspaceId}/optimization/policy`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
 };
 
 export interface DashboardOverview {
@@ -1087,4 +1094,18 @@ export interface RuntimeHealthItem {
   quota_warning?: string | null;
   error_message?: string | null;
   setup_instructions: string;
+}
+
+export interface OptimizationPolicyConfig {
+  policy_version: string;
+  mode: "baseline" | "optimized" | "experimental";
+  adaptive_routing_enabled: boolean;
+  task_deduplication_enabled: boolean;
+  evidence_caching_enabled: boolean;
+  context_compression_enabled: boolean;
+  early_stopping_enabled: boolean;
+  max_parallel_tasks: number;
+  max_follow_up_rounds: number;
+  cache_ttl_seconds: number;
+  safety_controls_locked: boolean;
 }

@@ -156,6 +156,10 @@ class Settings(BaseSettings):
     external_max_follow_up_rounds: int = 2
     external_max_retries: int = 1
 
+    # Phase 12: Multi-Agent Optimization
+    optimization_policy_mode: Literal["baseline", "optimized", "experimental"] = "baseline"
+    optimization_policy_version: str = "opt-v1"
+
     @property
     def cors_origin_list(self) -> list[str]:
         """Parse comma-separated CORS origins."""
