@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
 
     # Security & approval policy (fail-closed defaults)
-    jwt_secret_key: str = Field(default="CHANGE_ME_DEV_ONLY_UNSAFE", repr=False)
+    jwt_secret_key: str = Field(default="CHANGE_ME_DEV_ONLY_UNSAFE_SECRET_KEY_32B", repr=False)
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
     webhook_signing_secret: str = Field(default="CHANGE_ME_WEBHOOK_SECRET", repr=False)
@@ -35,14 +35,20 @@ class Settings(BaseSettings):
 
     # Databases & queue
     database_url: str = Field(
-        default="postgresql+psycopg://opspilot:CHANGE_ME@postgres:5432/opspilot",
+        default="postgresql+asyncpg://opspilot:CHANGE_ME@postgres:5432/opspilot",
         repr=False,
     )
     sandbox_database_url: str = Field(
-        default="postgresql+psycopg://sandbox:CHANGE_ME@sandbox-postgres:5432/orders_sandbox",
+        default="postgresql+asyncpg://sandbox:CHANGE_ME@sandbox-postgres:5432/orders_sandbox",
         repr=False,
     )
     redis_url: str = "redis://redis:6379/0"
+
+    # Development-only seed credentials (never production defaults)
+    dev_seed_investigator_email: str = "investigator@opspilot.local"
+    dev_seed_investigator_password: str = Field(default="", repr=False)
+    dev_seed_approver_email: str = "approver@opspilot.local"
+    dev_seed_approver_password: str = Field(default="", repr=False)
 
     # LLM configuration (via LiteLLM)
     llm_provider: str = "openai"

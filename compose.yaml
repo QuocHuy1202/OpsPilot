@@ -10,6 +10,11 @@ services:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - backend_net
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-opspilot} -d ${POSTGRES_DB:-opspilot}"]
       interval: 5s
@@ -27,6 +32,11 @@ services:
       - sandbox_postgres_data:/var/lib/postgresql/data
     networks:
       - sandbox_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
     healthcheck:
       test:
         [
@@ -45,11 +55,53 @@ services:
       - redis_data:/data
     networks:
       - backend_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10
+
+  otel-collector:
+    image: otel/opentelemetry-collector:0.114.0
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./infrastructure/otel/otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
+    networks:
+      - backend_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+    volumes:
+      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - backend_net
+      - sandbox_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:9090/-/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   api:
     build:
@@ -60,8 +112,9 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://opspilot:CHANGE_ME_POSTGRES_PASSWORD@postgres:5432/opspilot}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://opspilot:CHANGE_ME_POSTGRES_PASSWORD@postgres:5432/opspilot}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
     ports:
       - "8000:8000"
     depends_on:
@@ -71,6 +124,11 @@ services:
         condition: service_healthy
     networks:
       - backend_net
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
     healthcheck:
       test:
         [
@@ -83,15 +141,98 @@ services:
       timeout: 5s
       retries: 5
 
+  orders-api-sandbox:
+    build:
+      context: ./sandbox/orders-api
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      SANDBOX_DATABASE_URL: ${SANDBOX_DATABASE_URL:-postgresql+psycopg://sandbox:CHANGE_ME_SANDBOX_PASSWORD@sandbox-postgres:5432/orders_sandbox}
+    depends_on:
+      sandbox-postgres:
+        condition: service_healthy
+    networks:
+      - sandbox_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  sandbox-executor:
+    build:
+      context: ./sandbox/sandbox-executor
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      INTERNAL_SANDBOX_TOKEN: ${INTERNAL_SANDBOX_TOKEN:-CHANGE_ME_INTERNAL_SANDBOX_TOKEN}
+      SANDBOX_DATABASE_URL: ${SANDBOX_DATABASE_URL:-postgresql+psycopg://sandbox:CHANGE_ME_SANDBOX_PASSWORD@sandbox-postgres:5432/orders_sandbox}
+    depends_on:
+      sandbox-postgres:
+        condition: service_healthy
+      orders-api-sandbox:
+        condition: service_healthy
+    networks:
+      - backend_net
+      - sandbox_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     restart: unless-stopped
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
     ports:
       - "5173:5173"
     depends_on:
       api:
+        condition: service_healthy
+    networks:
+      - backend_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    profiles: ["grafana"]
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      prometheus:
         condition: service_healthy
     networks:
       - backend_net
@@ -124,3 +265,5 @@ volumes:
   postgres_data:
   sandbox_postgres_data:
   redis_data:
+  prometheus_data:
+  grafana_data:

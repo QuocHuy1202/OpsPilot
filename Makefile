@@ -18,11 +18,11 @@ logs:
 	docker compose logs -f
 
 lint:
-	cd backend && ruff check app tests && mypy app
-	cd frontend && npm run lint && npm run typecheck
+	cd backend && ruff check app tests migrations && ruff format --check app tests migrations && mypy app
+	cd frontend && npm run lint && npm run format:check && npm run typecheck
 
 test:
-	cd backend && pytest
+	cd backend && alembic upgrade head --sql > /dev/null && pytest
 	cd frontend && npm run build
 
 build:
