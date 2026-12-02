@@ -289,8 +289,9 @@ export function InvestigationsPage() {
                     Waiting for Antigravity Interactive MCP
                   </div>
                   <p>
-                    This investigation is paused in <span className="font-mono">WAITING_FOR_USER</span>{" "}
-                    (not actively running). Instruct Antigravity IDE:
+                    This investigation is paused in{" "}
+                    <span className="font-mono">WAITING_FOR_USER</span> (not actively running).
+                    Instruct Antigravity IDE:
                   </p>
                   <div className="rounded-lg bg-slate-950/80 p-2.5 font-mono text-[11px] text-emerald-300 select-all">
                     Connect to OpsPilot MCP, claim pending task(s) for investigation {activeInv.id},

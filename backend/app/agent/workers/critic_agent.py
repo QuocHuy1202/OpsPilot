@@ -80,7 +80,16 @@ async def run_rca_critic_review(
             rca_result=rca_result,
             evidence_records=evidence_records,
         )
-        if mode == "deterministic_test" or det_review.verdict != "ACCEPT":
+        if (
+            mode
+            in (
+                "deterministic_test",
+                "antigravity_interactive",
+                "antigravity_delegated",
+                "codex_app_server",
+            )
+            or det_review.verdict != "ACCEPT"
+        ):
             AGENT_DURATION_SECONDS.labels(agent_id="critic_agent").observe(time.perf_counter() - t0)
             return det_review
 

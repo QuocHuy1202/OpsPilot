@@ -106,6 +106,15 @@
 | Live Antigravity MCP Connectivity | COMPLETED | `scripts/validate-antigravity-integration.py` verified `/runtimes`, `tools/list` (29 MCP tools), and real `check_service_health` MCP call |
 | Real Unattended Delegation & Codex E2E | BLOCKED / NOT_INSTALLED | Standalone `agy` CLI & `codex` CLI not installed on host PATH; `antigravity_interactive` is operational via Antigravity IDE |
 
+## Phase 11.1: Autonomous Runtime & LangGraph Resume
+| Deliverable | Status | Notes |
+|---|---|---|
+| Phase 11 Quality Gate (LangGraph Resume) | COMPLETED | `run_specialist_node` uses `langgraph.types.interrupt(...)` & `Command(resume=...)`; `submit_external_task_result` triggers resume through `RCA -> Critic -> COMPLETED` |
+| Readiness States & Settings UI | COMPLETED | Added `INTERACTIVE_READY`, `AUTONOMOUS_READY`, `MCP_CONNECTED`, `AUTHENTICATION_REQUIRED`, `INSTALLED`, `autonomous_supported` |
+| Unified Windows Startup Scripts | COMPLETED | `scripts/start-opspilot.ps1`, `scripts/stop-opspilot.ps1`, `scripts/status-opspilot.ps1` |
+| Security & Resume Regression Tests | COMPLETED | `test_phase11_1_langgraph_resume_and_security.py` (dynamic interrupt/resume, cross-workspace, impersonation, stale version, lease expiry) |
+| Real `INC-001` Antigravity Pilot | NOT_RUN | Awaiting user MCP connection & quota authorization; unattended `agy`/`codex` CLIs `NOT_INSTALLED` |
+
 ## Phase 5: Root Cause Analysis Agent
 | Deliverable | Status | Notes |
 |---|---|---|
@@ -182,3 +191,12 @@
 | Frontend Runtime Settings & Waiting UX | COMPLETED | `SettingsPage.tsx` (probed runtime cards), `InvestigationsPage.tsx` (`WAITING_FOR_USER` Antigravity MCP banner) |
 | Live Antigravity MCP Connectivity | COMPLETED | `scripts/validate-antigravity-integration.py` verified `/runtimes`, `tools/list` (29 MCP tools), and real `check_service_health` MCP call |
 | Real Unattended Delegation & Codex E2E | BLOCKED / NOT_INSTALLED | Standalone `agy` CLI & `codex` CLI not installed on host PATH; `antigravity_interactive` is operational via Antigravity IDE |
+
+## Phase 11.1: Autonomous Runtime & LangGraph Resume
+| Deliverable | Status | Notes |
+|---|---|---|
+| Phase 11 Quality Gate (LangGraph Resume) | COMPLETED | `run_specialist_node` uses `langgraph.types.interrupt(...)` & `Command(resume=...)`; `submit_external_task_result` triggers resume through `RCA -> Critic -> COMPLETED` |
+| Readiness States & Settings UI | COMPLETED | Added `INTERACTIVE_READY`, `AUTONOMOUS_READY`, `MCP_CONNECTED`, `AUTHENTICATION_REQUIRED`, `INSTALLED`, `autonomous_supported` |
+| Unified Windows Startup Scripts | COMPLETED | `scripts/start-opspilot.ps1`, `scripts/stop-opspilot.ps1`, `scripts/status-opspilot.ps1` |
+| Security & Resume Regression Tests | COMPLETED | `test_phase11_1_langgraph_resume_and_security.py` (dynamic interrupt/resume, cross-workspace, impersonation, stale version, lease expiry) |
+| Real `INC-001` Antigravity Pilot | NOT_RUN | Awaiting user MCP connection & quota authorization; unattended `agy`/`codex` CLIs `NOT_INSTALLED` |

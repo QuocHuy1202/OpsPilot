@@ -53,13 +53,14 @@ class AntigravityInteractiveRuntime(AgentRuntime):
         ide_found, ver = _detect_antigravity_ide()
         # Inside Docker container, host IDE files are not mounted; MCP HTTP endpoint is still READY
         # when external_agent_runtime_enabled=true so the user's Antigravity IDE can connect via MCP.
-        status = "READY" if enabled else "UNSUPPORTED"
+        status = "INTERACTIVE_READY" if enabled else "UNSUPPORTED"
         return RuntimeHealth(
             mode="antigravity_interactive",
             display_name=self.display_name,
             status=status,
             installed=ide_found or enabled,
             authenticated=enabled,
+            autonomous_supported=False,
             version=ver or "MCP Streamable HTTP (2025-03-26)",
             selected_model="Google AI Pro (via Antigravity IDE)",
             active_tasks=active_tasks,

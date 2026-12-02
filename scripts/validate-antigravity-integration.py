@@ -24,7 +24,7 @@ def main() -> int:
         rt_resp.raise_for_status()
         runtimes = {r["mode"]: r for r in rt_resp.json()}
         assert runtimes["deterministic_test"]["status"] == "READY"
-        assert runtimes["antigravity_interactive"]["status"] == "READY"
+        assert runtimes["antigravity_interactive"]["status"] == "INTERACTIVE_READY"
         assert runtimes["antigravity_delegated"]["status"] in ("NOT_INSTALLED", "READY")
         assert runtimes["codex_app_server"]["status"] in (
             "UNSUPPORTED",

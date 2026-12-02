@@ -5,7 +5,13 @@ import { useAuth } from "../lib/auth-context";
 
 const STATUS_BADGE: Record<string, string> = {
   READY: "bg-emerald-500/20 text-emerald-300",
+  INTERACTIVE_READY: "bg-emerald-500/20 text-emerald-300",
+  AUTONOMOUS_READY: "bg-emerald-500/20 text-emerald-300",
+  MCP_CONNECTED: "bg-sky-500/20 text-sky-300",
+  INSTALLED: "bg-sky-500/20 text-sky-300",
   BUSY: "bg-sky-500/20 text-sky-300",
+  WAITING_FOR_USER: "bg-amber-500/20 text-amber-300",
+  AUTHENTICATION_REQUIRED: "bg-amber-500/20 text-amber-300",
   NOT_AUTHENTICATED: "bg-amber-500/20 text-amber-300",
   NOT_INSTALLED: "bg-slate-800 text-slate-400",
   UNSUPPORTED: "bg-slate-800 text-slate-400",
@@ -84,7 +90,8 @@ export function SettingsPage() {
                   </span>
                 </div>
                 <div className="text-slate-400 font-mono">
-                  mode={rt.mode} | active={rt.active_tasks} | pending={rt.pending_tasks}
+                  mode={rt.mode} | autonomous={String(rt.autonomous_supported)} | active=
+                  {rt.active_tasks} | pending={rt.pending_tasks}
                 </div>
                 {rt.selected_model && (
                   <div className="text-slate-300">Model: {rt.selected_model}</div>

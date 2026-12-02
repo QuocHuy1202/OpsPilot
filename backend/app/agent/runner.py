@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
+from langgraph.types import Command
 from opentelemetry import trace
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -137,6 +138,26 @@ async def run_investigation_by_id(
                 if resume:
                     existing = await graph.aget_state(config)
                     if existing and existing.values:
+                        intrs = getattr(existing, "interrupts", None) or []
+                        if intrs:
+                            resume_map: dict[Any, Any] = {
+                                intr.id: {"resumed": True}
+                                for intr in intrs
+                                if getattr(intr, "id", None)
+                            }
+                            resume_payload: Any = resume_map if resume_map else {"resumed": True}
+                            return dict(
+                                await graph.ainvoke(
+                                    Command(resume=resume_payload),
+                                    config=config,
+                                )
+                            )
+                        if existing.tasks:
+                            return dict(
+                                await graph.ainvoke(
+                                    Command(resume={"resumed": True}), config=config
+                                )
+                            )
                         return dict(await graph.ainvoke(None, config=config))
 
                 initial_state = {
@@ -182,6 +203,15 @@ async def run_investigation_by_id(
             inv.error_message = error_msg
             run_row.status = "failed"
             run_row.error_message = error_msg
+        elif final_state.get("__interrupt__"):
+            inv.status = (
+                "WAITING_FOR_USER"
+                if exec_mode == "antigravity_interactive"
+                else "WAITING_FOR_RUNTIME"
+            )
+            inv.plan_version = int(final_state.get("plan_version") or 0)
+            inv.investigation_plan = list(final_state.get("investigation_plan") or [])
+            run_row.status = inv.status.lower()
         else:
             inv.status = str(final_state.get("investigation_status", "COMPLETED"))
             inv.plan_version = int(final_state.get("plan_version") or 0)
@@ -198,23 +228,33 @@ async def run_investigation_by_id(
             run_row.cost_usd = budget.estimated_cost_usd
 
             for finding in final_state.get("agent_findings") or []:
-                session.add(
-                    InvestigationTaskRecord(
-                        investigation_id=inv.id,
-                        workspace_id=inv.workspace_id,
-                        task_id=str(finding.get("task_id", "")),
-                        fingerprint="",
-                        assigned_agent_id=str(finding.get("agent_id", "")),
-                        objective="",
-                        status=str(finding.get("status", "COMPLETED")),
-                        tool_calls_used=int(finding.get("tool_calls_used", 0)),
-                        llm_calls_used=int(finding.get("llm_calls_used", 0)),
-                        tokens_used=int(finding.get("tokens_used", 0)),
-                        estimated_cost_usd=float(finding.get("estimated_cost_usd", 0.0)),
-                        findings_json=finding,
-                        evidence_refs=list(finding.get("evidence_refs") or []),
+                tid = str(finding.get("task_id", ""))
+                existing_rec = (
+                    await session.execute(
+                        select(InvestigationTaskRecord).where(
+                            InvestigationTaskRecord.investigation_id == inv.id,
+                            InvestigationTaskRecord.task_id == tid,
+                        )
                     )
-                )
+                ).scalar_one_or_none()
+                if existing_rec is None:
+                    session.add(
+                        InvestigationTaskRecord(
+                            investigation_id=inv.id,
+                            workspace_id=inv.workspace_id,
+                            task_id=tid,
+                            fingerprint="",
+                            assigned_agent_id=str(finding.get("agent_id", "")),
+                            objective="",
+                            status=str(finding.get("status", "COMPLETED")),
+                            tool_calls_used=int(finding.get("tool_calls_used", 0)),
+                            llm_calls_used=int(finding.get("llm_calls_used", 0)),
+                            tokens_used=int(finding.get("tokens_used", 0)),
+                            estimated_cost_usd=float(finding.get("estimated_cost_usd", 0.0)),
+                            findings_json=finding,
+                            evidence_refs=list(finding.get("evidence_refs") or []),
+                        )
+                    )
 
             rca_report = final_state.get("rca_report") or {}
             if rca_report and rca_report.get("report_id"):
