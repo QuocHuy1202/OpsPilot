@@ -127,3 +127,21 @@ class InvestigationState(TypedDict, total=False):
     rca_review_result: dict[str, Any]
     rca_report: dict[str, Any]
     rca_follow_up_requests: list[dict[str, Any]]
+
+    # Remediation & Approval (Phase 6)
+    remediation_eligibility: dict[str, Any]
+    remediation_candidates: list[dict[str, Any]]
+    selected_candidate: dict[str, Any]
+    risk_assessment: dict[str, Any]
+    execution_plan_id: str
+    execution_plan_version: int
+    approval_request_id: str
+    approval_status: str
+    execution_id: str
+    execution_status: str
+    completed_execution_steps: list[dict[str, Any]]
+    failed_execution_steps: list[dict[str, Any]]
+    rollback_status: str
+    post_execution_checks: dict[str, Any]
+    remediation_report: dict[str, Any]
+    verification_handoff: dict[str, Any]

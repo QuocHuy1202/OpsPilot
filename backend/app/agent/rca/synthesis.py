@@ -119,11 +119,7 @@ def _extract_deterministic_candidates(
             or "indexes" in str(ev.get("source_ref", "")).lower()
         ):
             db_index_refs.append(ev_id)
-            if (
-                "seq scan" in obs_str
-                or "execution_time" in obs_str
-                or ("explain" in ev_id and "customer" in inc_text)
-            ):
+            if "seq scan" in obs_str or ("explain" in ev_id and "customer" in inc_text):
                 seq_scan_slow = True
 
     # Analyze logs/traces for HTTP 500 KeyError / 502 dependency / 503 pool timeout
@@ -143,7 +139,9 @@ def _extract_deterministic_candidates(
             or ("inventory" in obs_str and "502" in inc_text)
         ):
             has_dep_502 = True
-        if "503" in obs_str or "pool" in obs_str or ("timeout" in obs_str and "503" in inc_text):
+        if ("503" in obs_str or "pool" in obs_str) and (
+            "503" in inc_text or "pool" in inc_text or "timeout" in inc_text
+        ):
             has_pool_503 = True
 
     # Analyze service health checks for downstream dependency degradation
@@ -164,9 +162,8 @@ def _extract_deterministic_candidates(
         ):
             unhealthy_dep = True
 
-    # Analyze metrics for CPU saturation or high latency/error rates
+    # Analyze metrics for CPU saturation
     high_cpu = False
-    high_latency = False
     metric_refs: list[str] = []
     for ev in metric_evs:
         ev_id = str(ev.get("evidence_id", ""))
@@ -174,8 +171,6 @@ def _extract_deterministic_candidates(
         metric_refs.append(ev_id)
         if "cpu" in obs_str:
             high_cpu = True
-        if "p95" in obs_str or "latency" in obs_str:
-            high_latency = True
 
     # Analyze git/deployment observations
     code_refs = [str(ev.get("evidence_id", "")) for ev in code_evs if ev.get("evidence_id")]
@@ -183,7 +178,7 @@ def _extract_deterministic_candidates(
         triggers.append("Recent deployment or commit history observed in sandbox repository")
 
     # Build competing hypotheses from observed evidence signals
-    if seq_scan_slow or (high_latency and db_index_refs):
+    if seq_scan_slow:
         hid = f"hyp_{uuid4().hex[:8]}"
         refs = (db_index_refs + metric_refs)[:4]
         hypotheses.append(
@@ -406,6 +401,21 @@ def _extract_deterministic_candidates(
                     relevance_score=0.4,
                 )
             )
+
+    if not db_evs and any(k in inc_text for k in ("pool", "db", "database", "503", "query")):
+        follow_ups.append(
+            FollowUpInvestigationRequest(
+                request_id=f"fu_{uuid4().hex[:8]}",
+                related_hypothesis_id="hyp_pending_db",
+                requested_agent_id="database_agent",
+                investigation_objective="Inspect database stats, connection pool saturation, and query plans",
+                missing_evidence_description="Missing database and connection pool telemetry for reported DB/503/pool symptoms",
+                relevant_evidence_refs=metric_refs[:2] + log_refs[:2],
+                priority=1,
+                expected_observation="Connection pool utilization, acquisition timeouts, or slow query plans",
+                max_allocated_budget=4,
+            )
+        )
 
     if evidence_records and not hypotheses:
         contributing.append("Telemetry collected, but no fault signature isolated.")

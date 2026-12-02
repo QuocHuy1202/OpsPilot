@@ -34,7 +34,7 @@ async def _login(client: AsyncClient, email: str, password: str) -> str:
 
 
 def test_eight_agents_registered_and_prompt_sanitization() -> None:
-    """All 8 Phase 5 agents are registered and untrusted prompt injection is stripped."""
+    """All 9 Phase 6 agents are registered and untrusted prompt injection is stripped."""
     registry = get_agent_registry()
     ids = {a.agent_id for a in registry.list_agents()}
     assert ids == {
@@ -46,6 +46,7 @@ def test_eight_agents_registered_and_prompt_sanitization() -> None:
         "service_agent",
         "critic_agent",
         "root_cause_agent",
+        "remediation_agent",
     }
     sanitized = sanitize_context_payload(
         {

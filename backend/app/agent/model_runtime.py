@@ -147,7 +147,7 @@ def _deterministic_supervisor_decision(context: dict[str, Any]) -> SupervisorDec
             TaskAllocation(
                 assigned_agent_id="database_agent",
                 objective="Inspect database stats, connection pool, table indexes, and query plans",
-                priority=2,
+                priority=1 if any(k in symptoms for k in ("db", "pool", "query", "503")) else 2,
                 max_tool_calls=4,
             )
         )

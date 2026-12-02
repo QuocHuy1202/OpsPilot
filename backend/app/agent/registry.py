@@ -216,6 +216,25 @@ def build_agent_registry() -> AgentRegistry:
             max_llm_calls=6,
             max_duration_seconds=60,
         ),
+        AgentDefinition(
+            agent_id="remediation_agent",
+            name="Remediation Agent",
+            version="1.0.0",
+            prompt_version="remediation-v1",
+            description="Approval-gated planning agent generating risk-assessed remediation candidates, immutable plans, and rollback steps.",
+            responsibilities=[
+                "Evaluate RCA eligibility deterministically before proposing mutations",
+                "Generate remediation candidates and non-execution alternatives",
+                "Construct immutable, hash-bound execution and rollback plans",
+                "Never execute mutations directly; defer to human approval and trusted executor",
+            ],
+            allowed_tools=(),
+            required_permissions=("investigator", "approver", "admin"),
+            model_role="remediation",
+            max_tool_calls=0,
+            max_llm_calls=4,
+            max_duration_seconds=60,
+        ),
     ]
 
     for agent in agents:
