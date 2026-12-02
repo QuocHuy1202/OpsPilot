@@ -455,6 +455,92 @@ export interface RemediationStateResponse {
   }>;
 }
 
+export interface VerificationReport {
+  run_id: string;
+  workload_comparability: {
+    comparable: boolean;
+    baseline_request_count: number;
+    post_request_count: number;
+    load_ratio: number;
+    reason: string;
+  };
+  metric_comparisons: Array<{
+    metric_name: string;
+    healthy_baseline: number | null;
+    degraded_value: number | null;
+    post_remediation_value: number | null;
+    delta_from_degraded: number | null;
+  }>;
+  criteria_results: Array<{
+    criterion_id: string;
+    criterion_type: string;
+    description: string;
+    result: string;
+    actual_value: unknown;
+    explanation: string;
+    critical: boolean;
+  }>;
+  recovery: {
+    classification: string;
+    sustained_recovery_verified: boolean;
+    stable_windows_passed: number;
+    required_stable_windows: number;
+    summary: string;
+    limitations: string[];
+  };
+  regression: {
+    classification: string;
+    detected_regressions: string[];
+    note: string;
+  };
+  recurrence: {
+    recurrence_detected: boolean;
+    recurrence_type: string;
+    details: string;
+  };
+  rollback_recommendation: {
+    recommended: boolean;
+    reason: string;
+  };
+  resolution_recommendation: {
+    eligible_for_closure: boolean;
+    recommended_incident_status: string;
+    requires_human_confirmation: boolean;
+    blocking_reasons: string[];
+  };
+  critic_review: {
+    verdict: string;
+    rationale: string;
+  };
+}
+
+export interface MemoryItemRecord {
+  memory_id: string;
+  workspace_id: string;
+  service_name: string;
+  memory_type: string;
+  title: string;
+  summary: string;
+  root_cause_summary: string;
+  remediation_action_id: string;
+  outcome_label: string;
+  status: string;
+  created_at: string;
+}
+
+export interface MemorySearchResponse {
+  retrieval_mode: string;
+  semantic_status: string;
+  total_candidates: number;
+  items: Array<{
+    memory: MemoryItemRecord;
+    lexical_score: number;
+    semantic_score: number | null;
+    fused_score: number;
+    explanation: string;
+  }>;
+}
+
 const TOKEN_STORAGE_KEY = "opspilot_access_token";
 
 export function getStoredToken(): string | null {
@@ -679,6 +765,41 @@ export const apiClient = {
   executeRemediationPlan: (workspaceId: string, planId: string) =>
     request<Record<string, unknown>>(
       `/api/v1/workspaces/${workspaceId}/remediation/plans/${planId}/execute`,
+      { method: "POST" },
+    ),
+  getInvestigationVerification: (workspaceId: string, investigationId: string) =>
+    request<{
+      investigation_id: string;
+      has_verification: boolean;
+      latest_report: VerificationReport | null;
+    }>(`/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/verification`),
+  runInvestigationVerification: (workspaceId: string, investigationId: string) =>
+    request<Record<string, unknown>>(
+      `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/verification`,
+      { method: "POST", body: JSON.stringify({}) },
+    ),
+  confirmIncidentClosure: (workspaceId: string, incidentId: string) =>
+    request<Record<string, unknown>>(
+      `/api/v1/workspaces/${workspaceId}/incidents/${incidentId}/confirm-closure`,
+      { method: "POST" },
+    ),
+  listMemories: (workspaceId: string, memoryType?: string) =>
+    request<MemoryItemRecord[]>(
+      `/api/v1/workspaces/${workspaceId}/memory${memoryType ? `?memory_type=${encodeURIComponent(memoryType)}` : ""}`,
+    ),
+  searchMemories: (workspaceId: string, queryText: string) =>
+    request<MemorySearchResponse>(`/api/v1/workspaces/${workspaceId}/memory/search`, {
+      method: "POST",
+      body: JSON.stringify({ query_text: queryText }),
+    }),
+  reviewMemory: (workspaceId: string, memoryId: string, status: "VERIFIED" | "REJECTED") =>
+    request<Record<string, unknown>>(
+      `/api/v1/workspaces/${workspaceId}/memory/${memoryId}/review`,
+      { method: "POST", body: JSON.stringify({ status }) },
+    ),
+  archiveMemory: (workspaceId: string, memoryId: string) =>
+    request<Record<string, unknown>>(
+      `/api/v1/workspaces/${workspaceId}/memory/${memoryId}/archive`,
       { method: "POST" },
     ),
 };

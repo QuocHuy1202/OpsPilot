@@ -40,6 +40,7 @@ def build_supervisor_context(state: InvestigationState) -> dict[str, Any]:
         "rca_iteration_count": state.get("rca_iteration_count", 0),
         "rca_review_result": state.get("rca_review_result") or {},
         "rca_follow_up_requests": state.get("rca_follow_up_requests") or [],
+        "historical_memories": (state.get("historical_memories") or [])[:5],
         "remaining_budget": state.get("remaining_budget") or {},
     }
 

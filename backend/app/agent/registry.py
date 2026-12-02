@@ -235,6 +235,25 @@ def build_agent_registry() -> AgentRegistry:
             max_llm_calls=4,
             max_duration_seconds=60,
         ),
+        AgentDefinition(
+            agent_id="verification_agent",
+            name="Verification Agent",
+            version="1.0.0",
+            prompt_version="verification-v1",
+            description="Post-remediation verification agent assessing sustained recovery, workload comparability, regressions, recurrence, and closure eligibility.",
+            responsibilities=[
+                "Build immutable verification plans from RCA and remediation receipts",
+                "Evaluate deterministic recovery and regression criteria",
+                "Compare healthy, degraded, and post-remediation baselines",
+                "Recommend rollback or human-confirmed incident closure",
+            ],
+            allowed_tools=(),
+            required_permissions=("investigator", "approver", "admin"),
+            model_role="verification",
+            max_tool_calls=0,
+            max_llm_calls=4,
+            max_duration_seconds=60,
+        ),
     ]
 
     for agent in agents:

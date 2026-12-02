@@ -52,6 +52,17 @@
 | Automated Tests & Test-Provider Validation | COMPLETED | `28 passed` backend tests, frontend build PASS, `5/5` scenarios `COMPLETED` (`ACCEPT`) via `scripts/validate-multi-agent.py --mode test-provider` |
 | Real LLM Validation (`--mode litellm`) | BLOCKED | `LLM_API_KEY` not configured; no paid external calls made |
 
+## Phase 7: Verification Agent & Long-term Memory
+| Deliverable | Status | Notes |
+|---|---|---|
+| Phase 6 Quality Gate | COMPLETED | Verified execution receipts, pre/post state, `reset_scenario` separation, and `INC-002` safe `BLOCKED` |
+| ADR-0009, ADR-0010 & 10th Agent (`verification_agent`) | COMPLETED | `VerificationAgent` implementing `VerificationAgentInterface`, registered in `AgentRegistry` |
+| Verification Domain (`backend/app/agent/verification/`) | COMPLETED | Criteria engine, workload comparability, sustained recovery, regression, recurrence, Critic review, human closure |
+| Long-term Memory (`backend/app/memory/`) | COMPLETED | Episodic, Semantic, Procedural extraction, quality gates, sanitization, lexical + optional RRF hybrid retrieval |
+| DB Migration, APIs, Supervisor Memory & Frontend | COMPLETED | `0007_verification_memory_phase7`, `/verification*` & `/memory*` APIs, `InvestigationsPage` Verification Center, `MemoryPage` (`/memory`) |
+| Automated Tests & Live Validation | COMPLETED | Backend tests + `scripts/validate-verification.py` & `scripts/validate-memory.py` |
+| Real LLM & Real Embedding Validation | BLOCKED | `LLM_API_KEY` not configured and `MEMORY_EMBEDDINGS_ENABLED=false`; semantic embeddings & autonomous LLM accuracy unverified |
+
 ## Phase 5: Root Cause Analysis Agent
 | Deliverable | Status | Notes |
 |---|---|---|
@@ -74,3 +85,14 @@
 | Frontend Remediation Center | COMPLETED | `InvestigationsPage.tsx` eligibility, plan hash, self-approval block, independent approve, execute, and post-check UI |
 | Automated Tests & Live Validation | COMPLETED | Backend tests + `scripts/validate-remediation.py --mode test-provider` |
 | Real LLM Validation (`--mode litellm`) | BLOCKED | `LLM_API_KEY` not configured; no paid external calls made |
+
+## Phase 7: Verification Agent & Long-term Memory
+| Deliverable | Status | Notes |
+|---|---|---|
+| Phase 6 Quality Gate | COMPLETED | Verified execution receipts, pre/post state, `reset_scenario` separation, and `INC-002` safe `BLOCKED` |
+| ADR-0009, ADR-0010 & 10th Agent (`verification_agent`) | COMPLETED | `VerificationAgent` implementing `VerificationAgentInterface`, registered in `AgentRegistry` |
+| Verification Domain (`backend/app/agent/verification/`) | COMPLETED | Criteria engine, workload comparability, sustained recovery, regression, recurrence, Critic review, human closure |
+| Long-term Memory (`backend/app/memory/`) | COMPLETED | Episodic, Semantic, Procedural extraction, quality gates, sanitization, lexical + optional RRF hybrid retrieval |
+| DB Migration, APIs, Supervisor Memory & Frontend | COMPLETED | `0007_verification_memory_phase7`, `/verification*` & `/memory*` APIs, `InvestigationsPage` Verification Center, `MemoryPage` (`/memory`) |
+| Automated Tests & Live Validation | COMPLETED | Backend tests + `scripts/validate-verification.py` & `scripts/validate-memory.py` |
+| Real LLM & Real Embedding Validation | BLOCKED | `LLM_API_KEY` not configured and `MEMORY_EMBEDDINGS_ENABLED=false`; semantic embeddings & autonomous LLM accuracy unverified |

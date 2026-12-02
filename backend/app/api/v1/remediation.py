@@ -86,6 +86,7 @@ async def _emit_inv_event(
             payload=redact_dict(payload),
         )
     )
+    await session.flush()
 
 
 async def _get_scoped_plan(

@@ -11,6 +11,7 @@ from app.api.v1 import (
     sandbox,
     settings,
     tools,
+    verification_memory,
     workspaces,
 )
 from app.mcp.server import router as mcp_router
@@ -22,6 +23,7 @@ api_v1_router.include_router(workspaces.router)
 api_v1_router.include_router(incidents.router)
 api_v1_router.include_router(investigations.router)
 api_v1_router.include_router(remediation.router)
+api_v1_router.include_router(verification_memory.router)
 api_v1_router.include_router(sandbox.router)
 api_v1_router.include_router(tools.router)
 api_v1_router.include_router(mcp_router)
