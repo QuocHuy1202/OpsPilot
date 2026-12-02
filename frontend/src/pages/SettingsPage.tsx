@@ -1,11 +1,30 @@
 import { useQuery } from "@tanstack/react-query";
 import { ErrorState, LoadingState } from "../components/StateViews";
 import { apiClient } from "../lib/api-client";
+import { useAuth } from "../lib/auth-context";
+
+const STATUS_BADGE: Record<string, string> = {
+  READY: "bg-emerald-500/20 text-emerald-300",
+  BUSY: "bg-sky-500/20 text-sky-300",
+  NOT_AUTHENTICATED: "bg-amber-500/20 text-amber-300",
+  NOT_INSTALLED: "bg-slate-800 text-slate-400",
+  UNSUPPORTED: "bg-slate-800 text-slate-400",
+  QUOTA_EXHAUSTED: "bg-rose-500/20 text-rose-300",
+  DISCONNECTED: "bg-rose-500/20 text-rose-300",
+};
 
 export function SettingsPage() {
+  const { activeWorkspaceId } = useAuth();
+
   const settingsQuery = useQuery({
     queryKey: ["policy-settings"],
     queryFn: apiClient.getPolicySettings,
+  });
+
+  const runtimesQuery = useQuery({
+    queryKey: ["workspace-runtimes", activeWorkspaceId],
+    queryFn: () => apiClient.listRuntimes(activeWorkspaceId!),
+    enabled: Boolean(activeWorkspaceId),
   });
 
   if (settingsQuery.isLoading) {
@@ -34,15 +53,62 @@ export function SettingsPage() {
   ];
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold text-white">Security Policy & Runtime Settings</h1>
-      <div className="rounded-xl border border-slate-800 bg-slate-900 divide-y divide-slate-800">
-        {rows.map((row) => (
-          <div key={row.label} className="flex items-center justify-between px-5 py-3 text-sm">
-            <span className="text-slate-400">{row.label}</span>
-            <span className="font-mono text-xs text-slate-200">{row.value}</span>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-xl font-semibold">Security Policy & AI Runtime Settings</h1>
+        <p className="text-sm text-slate-400">
+          Verified runtime capabilities, subscription MCP connectivity, and fail-closed safety
+          policies.
+        </p>
+      </div>
+
+      <div className="space-y-3">
+        <h2 className="text-sm font-semibold">AI Agent Runtimes</h2>
+        {runtimesQuery.isLoading ? (
+          <LoadingState label="Probing AI runtimes..." />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            {(runtimesQuery.data ?? []).map((rt) => (
+              <div
+                key={rt.mode}
+                className="opspilot-card rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-sm">{rt.display_name}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      STATUS_BADGE[rt.status] ?? "bg-slate-800 text-slate-300"
+                    }`}
+                  >
+                    {rt.status}
+                  </span>
+                </div>
+                <div className="text-slate-400 font-mono">
+                  mode={rt.mode} | active={rt.active_tasks} | pending={rt.pending_tasks}
+                </div>
+                {rt.selected_model && (
+                  <div className="text-slate-300">Model: {rt.selected_model}</div>
+                )}
+                {rt.error_message && <div className="text-amber-300">{rt.error_message}</div>}
+                {rt.setup_instructions && (
+                  <div className="text-slate-400">{rt.setup_instructions}</div>
+                )}
+              </div>
+            ))}
           </div>
-        ))}
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <h2 className="text-sm font-semibold">Security & Budget Guardrails</h2>
+        <div className="opspilot-card rounded-xl border border-slate-800 bg-slate-900 divide-y divide-slate-800">
+          {rows.map((row) => (
+            <div key={row.label} className="flex items-center justify-between px-5 py-3 text-sm">
+              <span className="text-slate-400">{row.label}</span>
+              <span className="font-mono text-xs text-slate-200">{row.value}</span>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

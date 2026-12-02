@@ -146,6 +146,16 @@ class Settings(BaseSettings):
     otel_exporter_otlp_endpoint: str = ""
     langfuse_enabled: bool = False
 
+    # Phase 11: External Agent Runtimes (Antigravity / Codex)
+    ai_runtime: str = "deterministic_test"
+    external_agent_runtime_enabled: bool = True
+    codex_runtime_enabled: bool = False
+    external_max_concurrent_tasks: int = 1
+    external_max_tasks_per_investigation: int = 12
+    external_max_task_duration_seconds: int = 180
+    external_max_follow_up_rounds: int = 2
+    external_max_retries: int = 1
+
     @property
     def cors_origin_list(self) -> list[str]:
         """Parse comma-separated CORS origins."""

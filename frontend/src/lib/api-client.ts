@@ -696,7 +696,15 @@ export const apiClient = {
   startInvestigation: (
     workspaceId: string,
     incidentId: string,
-    payload: { objective?: string; execution_mode?: "deterministic_test" | "litellm" },
+    payload: {
+      objective?: string;
+      execution_mode?:
+        | "deterministic_test"
+        | "litellm"
+        | "antigravity_interactive"
+        | "antigravity_delegated"
+        | "codex_app_server";
+    },
   ) =>
     request<Investigation>(
       `/api/v1/workspaces/${workspaceId}/incidents/${incidentId}/investigations`,
@@ -839,6 +847,14 @@ export const apiClient = {
   getEvaluationComparisons: (workspaceId: string) =>
     request<EvaluationComparisonResponse>(
       `/api/v1/workspaces/${workspaceId}/evaluations/comparisons`,
+    ),
+  listRuntimes: (workspaceId: string) =>
+    request<RuntimeHealthItem[]>(`/api/v1/workspaces/${workspaceId}/runtimes`),
+  listPendingExternalTasks: (workspaceId: string, investigationId?: string) =>
+    request<Array<Record<string, unknown>>>(
+      `/api/v1/workspaces/${workspaceId}/external-tasks/pending${
+        investigationId ? `?investigation_id=${encodeURIComponent(investigationId)}` : ""
+      }`,
     ),
 };
 
@@ -1042,4 +1058,26 @@ export interface EvaluationComparisonResponse {
   rows: Array<Record<string, unknown>>;
   real_llm_status: string;
   real_embeddings_status: string;
+}
+
+export interface RuntimeHealthItem {
+  mode: string;
+  display_name: string;
+  status:
+    | "NOT_INSTALLED"
+    | "NOT_AUTHENTICATED"
+    | "READY"
+    | "BUSY"
+    | "DISCONNECTED"
+    | "QUOTA_EXHAUSTED"
+    | "UNSUPPORTED";
+  installed: boolean;
+  authenticated: boolean;
+  version: string;
+  selected_model: string;
+  active_tasks: number;
+  pending_tasks: number;
+  quota_warning?: string | null;
+  error_message?: string | null;
+  setup_instructions: string;
 }
