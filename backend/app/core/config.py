@@ -16,7 +16,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_env: Literal["development", "test", "staging"] = "development"
+    app_env: Literal["development", "test", "staging", "production"] = "development"
     app_host: str = "0.0.0.0"  # noqa: S104
     app_port: int = 8000
     log_level: str = "INFO"
@@ -150,6 +150,34 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         """Parse comma-separated CORS origins."""
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    def validate_production_safety(self) -> None:
+        """Fail closed when staging/production runs with insecure defaults or unsafe flags."""
+        if self.app_env not in ("staging", "production"):
+            return
+        errors: list[str] = []
+        if "CHANGE_ME" in self.jwt_secret_key or len(self.jwt_secret_key) < 32:
+            errors.append("JWT_SECRET_KEY must be >= 32 chars and not a placeholder")
+        if "CHANGE_ME" in self.webhook_signing_secret:
+            errors.append("WEBHOOK_SIGNING_SECRET must not use placeholder default")
+        if "CHANGE_ME" in self.internal_sandbox_token:
+            errors.append("INTERNAL_SANDBOX_TOKEN must not use placeholder default")
+        if "CHANGE_ME" in self.database_url:
+            errors.append("DATABASE_URL must not use placeholder credentials")
+        if self.allow_self_approval:
+            errors.append("ALLOW_SELF_APPROVAL must be false")
+        if not self.require_approval_for_mutations:
+            errors.append("REQUIRE_APPROVAL_FOR_MUTATIONS must be true")
+        if self.allow_production_mutations:
+            errors.append("ALLOW_PRODUCTION_MUTATIONS must be false")
+        if "*" in self.cors_origin_list:
+            errors.append("CORS_ORIGINS must not contain wildcard '*'")
+        if self.app_env == "production" and (
+            self.dev_seed_investigator_password or self.dev_seed_approver_password
+        ):
+            errors.append("Development seed passwords must be empty in production")
+        if errors:
+            raise ValueError("Unsafe production configuration: " + "; ".join(errors))
 
 
 @lru_cache(maxsize=1)
