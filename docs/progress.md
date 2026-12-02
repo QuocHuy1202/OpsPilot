@@ -83,6 +83,17 @@
 | Automated Tests & Validation | COMPLETED | `test_evaluation_framework.py`, `EvaluationPage.test.tsx`, `scripts/run-benchmark.py`, `scripts/validate-evaluation.py` |
 | Real LLM & Embedding Benchmarks | BLOCKED | `LLM_API_KEY` not configured & `MEMORY_EMBEDDINGS_ENABLED=false`; `REAL_LLM` fails closed with `BLOCKED` |
 
+## Phase 10: Production Hardening, Deployment & Public Release (`v1.0.0-rc.1`)
+| Deliverable | Status | Notes |
+|---|---|---|
+| Phase 9 Quality Gate | COMPLETED (Browser/LLM BLOCKED) | Verified 5/5 historical `VerificationRunRecord` provenance (`plan_id`, `CONSUMED`, independent approver, `SUCCEEDED`) |
+| Config, Health Probes & Rate Limit | COMPLETED | `validate_production_safety()`, `/health/live` & `/health/ready`, HTTP `429` `RateLimiter` |
+| Prod/Demo Compose & Reverse Proxy | COMPLETED | `compose.prod.yaml`, `compose.demo.yaml`, `infra/caddy/Caddyfile`, `.env.production.example`, `.env.demo.example`, `infra/prometheus/alerts.yml` |
+| Backup/Restore & Deploy Scripts | COMPLETED | `backup-postgres.sh`, `restore-postgres.sh`, `verify-backup.sh` (verified local restore `66` incidents), `deploy.sh`, `rollback-release.sh` |
+| Security & Performance Checks | COMPLETED | `npm audit` (`0` vulnerabilities), bounded load test (`80` reqs, `79.16 rps`, `p50=105.42ms`, `p95=311.52ms`, `0` errors) |
+| Docs, Release Candidate & CI | COMPLETED | `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `ADR-0013`, `docs/deployment.md`, `docs/production-readiness.md`, `README.md` |
+| Real LLM, Embeddings & Browser E2E | BLOCKED | `LLM_API_KEY` not configured; `MEMORY_EMBEDDINGS_ENABLED=false`; Playwright/Chrome DevTools unavailable locally |
+
 ## Phase 5: Root Cause Analysis Agent
 | Deliverable | Status | Notes |
 |---|---|---|
@@ -136,3 +147,14 @@
 | Evaluation REST API & UI | COMPLETED | `backend/app/api/v1/evaluations.py` (`approver`/`admin` RBAC), `EvaluationPage.tsx` (`/evaluation`) |
 | Automated Tests & Validation | COMPLETED | `test_evaluation_framework.py`, `EvaluationPage.test.tsx`, `scripts/run-benchmark.py`, `scripts/validate-evaluation.py` |
 | Real LLM & Embedding Benchmarks | BLOCKED | `LLM_API_KEY` not configured & `MEMORY_EMBEDDINGS_ENABLED=false`; `REAL_LLM` fails closed with `BLOCKED` |
+
+## Phase 10: Production Hardening, Deployment & Public Release (`v1.0.0-rc.1`)
+| Deliverable | Status | Notes |
+|---|---|---|
+| Phase 9 Quality Gate | COMPLETED (Browser/LLM BLOCKED) | Verified 5/5 historical `VerificationRunRecord` provenance (`plan_id`, `CONSUMED`, independent approver, `SUCCEEDED`) |
+| Config, Health Probes & Rate Limit | COMPLETED | `validate_production_safety()`, `/health/live` & `/health/ready`, HTTP `429` `RateLimiter` |
+| Prod/Demo Compose & Reverse Proxy | COMPLETED | `compose.prod.yaml`, `compose.demo.yaml`, `infra/caddy/Caddyfile`, `.env.production.example`, `.env.demo.example`, `infra/prometheus/alerts.yml` |
+| Backup/Restore & Deploy Scripts | COMPLETED | `backup-postgres.sh`, `restore-postgres.sh`, `verify-backup.sh` (verified local restore `66` incidents), `deploy.sh`, `rollback-release.sh` |
+| Security & Performance Checks | COMPLETED | `npm audit` (`0` vulnerabilities), bounded load test (`80` reqs, `79.16 rps`, `p50=105.42ms`, `p95=311.52ms`, `0` errors) |
+| Docs, Release Candidate & CI | COMPLETED | `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `ADR-0013`, `docs/deployment.md`, `docs/production-readiness.md`, `README.md` |
+| Real LLM, Embeddings & Browser E2E | BLOCKED | `LLM_API_KEY` not configured; `MEMORY_EMBEDDINGS_ENABLED=false`; Playwright/Chrome DevTools unavailable locally |

@@ -1,0 +1,81 @@
+services:
+  caddy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    restart: unless-stopped
+    env_file:
+      - path: .env.production
+        required: false
+    environment:
+      APP_ENV: production
+      ALLOW_SELF_APPROVAL: "false"
+      REQUIRE_APPROVAL_FOR_MUTATIONS: "true"
+      ALLOW_PRODUCTION_MUTATIONS: "false"
+      REQUIRE_HUMAN_INCIDENT_CLOSURE: "true"
+    ports: !reset []
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1536M
+    logging:
+      driver: json-file
+      options:
+        max-size: "25m"
+        max-file: "5"
+
+  worker:
+    restart: unless-stopped
+    env_file:
+      - path: .env.production
+        required: false
+    environment:
+      APP_ENV: production
+      ALLOW_PRODUCTION_MUTATIONS: "false"
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1536M
+
+  frontend:
+    restart: unless-stopped
+    ports: !reset []
+    security_opt:
+      - no-new-privileges:true
+
+  postgres:
+    restart: unless-stopped
+    ports: !reset []
+    security_opt:
+      - no-new-privileges:true
+
+  redis:
+    restart: unless-stopped
+    ports: !reset []
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  caddy_data:
+  caddy_config:

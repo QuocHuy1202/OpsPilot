@@ -13,6 +13,7 @@ from app.api.v1.router import api_v1_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
+from app.core.rate_limit import get_rate_limiter
 from app.observability.metrics import (
     HTTP_ERRORS_TOTAL,
     HTTP_REQUEST_LATENCY_SECONDS,
@@ -25,6 +26,7 @@ from app.observability.otel import configure_opentelemetry, get_current_trace_id
 def create_app() -> FastAPI:
     """Construct and configure the FastAPI application."""
     settings = get_settings()
+    settings.validate_production_safety()
     configure_logging(settings.log_level)
 
     app = FastAPI(
@@ -50,6 +52,21 @@ def create_app() -> FastAPI:
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
+        client_host = request.client.host if request.client else "unknown"
+        path = request.url.path
+        if path.endswith("/auth/login") and request.method == "POST":
+            get_rate_limiter().check(
+                scope="auth_login", key=client_host, limit=30, window_seconds=60
+            )
+        elif "/dashboard/search" in path:
+            get_rate_limiter().check(
+                scope="global_search", key=client_host, limit=60, window_seconds=60
+            )
+        elif "/evaluations/" in path:
+            get_rate_limiter().check(
+                scope="evaluations", key=client_host, limit=60, window_seconds=60
+            )
+
         request_id = request.headers.get("X-Request-ID") or str(uuid4())
         request.state.request_id = request_id
         trace_id = get_current_trace_id()

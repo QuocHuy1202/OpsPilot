@@ -1,0 +1,26 @@
+groups:
+  - name: opspilot_operational_alerts
+    rules:
+      - alert: OpsPilotApiDown
+        expr: up{job="opspilot-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "OpsPilot API instance is down"
+
+      - alert: OpsPilotHighHttpErrorRate
+        expr: rate(opspilot_http_errors_total[5m]) > 0.05
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated HTTP 5xx error rate on OpsPilot API"
+
+      - alert: OpsPilotInvestigationFailureSpike
+        expr: increase(opspilot_investigation_runs_total{status="FAILED"}[15m]) >= 3
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Multiple failed Multi-Agent investigations in 15m"

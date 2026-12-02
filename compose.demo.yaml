@@ -1,0 +1,27 @@
+services:
+  api:
+    restart: unless-stopped
+    env_file:
+      - path: .env.demo
+        required: false
+    environment:
+      APP_ENV: staging
+      ALLOW_SELF_APPROVAL: "false"
+      REQUIRE_APPROVAL_FOR_MUTATIONS: "true"
+      ALLOW_PRODUCTION_MUTATIONS: "false"
+      ENABLE_SANDBOX_LAB: "true"
+      AGENT_MAX_PARALLEL_WORKERS: "2"
+      AGENT_MAX_TOTAL_TOKENS: "15000"
+    security_opt:
+      - no-new-privileges:true
+
+  worker:
+    restart: unless-stopped
+    env_file:
+      - path: .env.demo
+        required: false
+    environment:
+      APP_ENV: staging
+      ALLOW_PRODUCTION_MUTATIONS: "false"
+    security_opt:
+      - no-new-privileges:true
