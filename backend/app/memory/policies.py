@@ -39,14 +39,20 @@ def evaluate_memory_quality_gate(
     recovery_classification: str,
     evidence_refs: list[str],
     outcome_label: OutcomeLabel,
+    recovery_attribution: str = "AGENT_REMEDIATED",
 ) -> MemoryQualityAssessment:
     """Deterministic admission policy preventing unverified or poisoned memory promotion."""
     reasons: list[str] = []
     ev_valid = bool(evidence_refs)
-    ver_ok = recovery_classification == "VERIFIED_RECOVERED"
+    attributed_ok = recovery_attribution in ("AGENT_REMEDIATED", "HUMAN_REMEDIATED")
+    ver_ok = recovery_classification == "VERIFIED_RECOVERED" and attributed_ok
 
     if not ev_valid:
         reasons.append("No source evidence references attached")
+    if not attributed_ok:
+        reasons.append(
+            f"Recovery attribution '{recovery_attribution}' is not eligible for verified promotion"
+        )
 
     if memory_type == "EPISODIC":
         # Episodic records preserve both successes and failures with honest labels

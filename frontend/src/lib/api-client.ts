@@ -802,4 +802,203 @@ export const apiClient = {
       `/api/v1/workspaces/${workspaceId}/memory/${memoryId}/archive`,
       { method: "POST" },
     ),
+  getDashboardOverview: (workspaceId: string, window: "24h" | "7d" | "30d" | "all" = "7d") =>
+    request<DashboardOverview>(
+      `/api/v1/workspaces/${workspaceId}/dashboard/overview?window=${window}`,
+    ),
+  getDashboardAgents: (workspaceId: string) =>
+    request<AgentAnalyticsItem[]>(`/api/v1/workspaces/${workspaceId}/dashboard/agents`),
+  getDashboardServices: (workspaceId: string) =>
+    request<DashboardServicesResponse>(`/api/v1/workspaces/${workspaceId}/dashboard/services`),
+  getDashboardUsage: (workspaceId: string) =>
+    request<DashboardUsageResponse>(`/api/v1/workspaces/${workspaceId}/dashboard/usage`),
+  searchDashboard: (workspaceId: string, q: string) =>
+    request<DashboardSearchResponse>(
+      `/api/v1/workspaces/${workspaceId}/dashboard/search?q=${encodeURIComponent(q)}`,
+    ),
+  getInvestigationGraph: (workspaceId: string, investigationId: string) =>
+    request<AgentGraphSnapshot>(
+      `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/graph`,
+    ),
+  listRemediationApprovals: (workspaceId: string) =>
+    request<RemediationApprovalInboxItem[]>(
+      `/api/v1/workspaces/${workspaceId}/remediation/approvals`,
+    ),
+  getObservabilitySummary: (workspaceId: string) =>
+    request<ObservabilitySummaryResponse>(
+      `/api/v1/workspaces/${workspaceId}/observability/summary`,
+    ),
 };
+
+export interface DashboardOverview {
+  workspace_id: string;
+  window: string;
+  generated_at: string;
+  counts: {
+    total_incidents: number;
+    open_incidents: number;
+    active_investigations: number;
+    completed_investigations: number;
+    pending_approvals: number;
+    agent_remediated_recoveries: number;
+    human_remediated_recoveries: number;
+    external_or_cleanup_recoveries: number;
+    blocked_remediations: number;
+    total_memories: number;
+    verified_memories: number;
+  };
+  incident_severity_breakdown: Record<string, number>;
+  investigation_status_breakdown: Record<string, number>;
+  recovery_attribution_breakdown: Record<string, number>;
+  recent_incidents: Array<{
+    id: string;
+    title: string;
+    severity: string;
+    status: string;
+    created_at: string;
+  }>;
+  recent_investigations: Array<{
+    id: string;
+    incident_id: string;
+    status: string;
+    execution_mode: string;
+    summary: string;
+    created_at: string;
+  }>;
+  limitations: string[];
+}
+
+export interface AgentAnalyticsItem {
+  agent_id: string;
+  name: string;
+  version: string;
+  model_role: string;
+  description: string;
+  responsibilities: string[];
+  allowed_tools: string[];
+  enabled: boolean;
+  total_invocations: number;
+  completed_count: number;
+  failed_count: number;
+  deterministic_test_invocations: number;
+  litellm_invocations: number;
+  total_tool_calls: number;
+  total_tokens: number;
+  estimated_cost_usd: number;
+}
+
+export interface DashboardServicesResponse {
+  workspace_id: string;
+  services: Array<{
+    id: string;
+    project_id: string;
+    name: string;
+    environment: string;
+    open_incidents: number;
+    metadata: Record<string, unknown>;
+  }>;
+  sandbox_status: Record<string, unknown>;
+}
+
+export interface DashboardUsageResponse {
+  workspace_id: string;
+  cost_tracking_status: string;
+  llm_configured: boolean;
+  by_execution_mode: Record<
+    string,
+    { tasks: number; tokens: number; cost_usd: number; llm_calls: number }
+  >;
+  by_agent: Array<{
+    agent_id: string;
+    tokens: number;
+    cost_usd: number;
+    tool_calls: number;
+  }>;
+  tool_call_summary: {
+    recent_count: number;
+    avg_duration_ms: number;
+    error_count: number;
+  };
+}
+
+export interface DashboardSearchResponse {
+  query: string;
+  incidents: Array<{ id: string; title: string; severity: string; status: string }>;
+  investigations: Array<{ id: string; incident_id: string; status: string; summary: string }>;
+  memories: Array<{ id: string; memory_type: string; title: string; status: string }>;
+  tools: Array<{ name: string; category: string; description: string }>;
+}
+
+export interface GraphNode {
+  id: string;
+  label: string;
+  role: string;
+  status: string;
+  task_id?: string | null;
+  execution_mode: string;
+  tool_calls_used: number;
+  llm_calls_used: number;
+  tokens_used: number;
+  estimated_cost_usd: number;
+  evidence_count: number;
+  summary: string;
+  allowed_tools: string[];
+}
+
+export interface GraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  label: string;
+  edge_type: string;
+}
+
+export interface AgentGraphSnapshot {
+  investigation_id: string;
+  investigation_status: string;
+  execution_mode: string;
+  is_static_preview: boolean;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  limitations: string[];
+}
+
+export interface RemediationApprovalInboxItem {
+  id: string;
+  plan_record_id: string;
+  investigation_id: string;
+  incident_id: string;
+  plan_version: number;
+  plan_hash: string;
+  status: string;
+  action_id: string;
+  eligibility_status: string;
+  requested_by: string;
+  approved_by: string | null;
+  reason: string;
+  expires_at: string | null;
+  created_at: string;
+}
+
+export interface ObservabilitySummaryResponse {
+  workspace_id: string;
+  prometheus_url: string;
+  audit_logs: Array<{
+    id: string;
+    action: string;
+    target_type: string;
+    target_id: string;
+    metadata: Record<string, unknown>;
+    created_at: string;
+  }>;
+  tool_traces: Array<{
+    id: string;
+    trace_id: string;
+    request_id: string;
+    tool_name: string;
+    status: string;
+    duration_ms: number;
+    execution_source: string;
+    created_at: string;
+  }>;
+}

@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
   AlertTriangle,
@@ -5,80 +6,160 @@ import {
   Brain,
   ChevronLeft,
   ChevronRight,
+  Cpu,
   FlaskConical,
-  FolderGit2,
+  FolderKanban,
+  GitBranch,
   Layers,
+  LayoutDashboard,
   LogOut,
+  Moon,
+  ScrollText,
+  Search,
+  Server,
   Settings,
   ShieldCheck,
+  Sun,
   Wrench,
 } from "lucide-react";
 import { useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { apiClient } from "../lib/api-client";
 import { useAuth } from "../lib/auth-context";
+import { useTheme } from "../lib/theme-context";
 
-const NAV_ITEMS = [
-  { to: "/", label: "Dashboard", icon: Activity },
-  { to: "/workspaces", label: "Workspaces", icon: Layers },
-  { to: "/projects", label: "Projects", icon: FolderGit2 },
-  { to: "/incidents", label: "Incidents", icon: AlertTriangle },
-  { to: "/investigations", label: "Investigations", icon: Bot },
-  { to: "/memory", label: "Memory", icon: Brain },
-  { to: "/sandbox", label: "Sandbox Lab", icon: FlaskConical },
-  { to: "/tools", label: "Tool Playground", icon: Wrench },
-  { to: "/settings", label: "Settings", icon: Settings },
+const NAV_GROUPS = [
+  {
+    group: "OPERATIONS",
+    items: [
+      { to: "/", label: "Overview", icon: LayoutDashboard },
+      { to: "/incidents", label: "Incidents", icon: AlertTriangle },
+      { to: "/investigations", label: "Investigations", icon: Bot },
+      { to: "/approvals", label: "Approvals", icon: ShieldCheck, badgeKey: "approvals" },
+    ],
+  },
+  {
+    group: "OBSERVABILITY",
+    items: [
+      { to: "/services", label: "Services", icon: Server },
+      { to: "/logs", label: "Logs", icon: ScrollText },
+      { to: "/metrics", label: "Metrics", icon: Activity },
+      { to: "/traces", label: "Traces", icon: GitBranch },
+    ],
+  },
+  {
+    group: "INTELLIGENCE",
+    items: [
+      { to: "/agent-studio", label: "Agent Studio", icon: Cpu },
+      { to: "/memory", label: "Memory & Runbooks", icon: Brain },
+      { to: "/analytics", label: "Analytics & Cost", icon: Layers },
+    ],
+  },
+  {
+    group: "DEVELOPMENT",
+    items: [
+      { to: "/sandbox", label: "Sandbox Lab", icon: FlaskConical },
+      { to: "/tools", label: "Tools & MCP", icon: Wrench },
+    ],
+  },
+  {
+    group: "ADMINISTRATION",
+    items: [
+      { to: "/workspaces", label: "Workspaces", icon: Layers },
+      { to: "/projects", label: "Projects", icon: FolderKanban },
+      { to: "/settings", label: "Settings", icon: Settings },
+    ],
+  },
 ];
 
 export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const { user, activeWorkspaceId, setActiveWorkspaceId, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const activeWorkspace = user?.workspaces.find((w) => w.workspace_id === activeWorkspaceId);
+
+  const overviewQuery = useQuery({
+    queryKey: ["layout-overview-badge", activeWorkspaceId],
+    queryFn: () => apiClient.getDashboardOverview(activeWorkspaceId!, "7d"),
+    enabled: Boolean(activeWorkspaceId),
+    refetchInterval: 30000,
+  });
+
+  const searchResultsQuery = useQuery({
+    queryKey: ["global-search", activeWorkspaceId, searchQuery],
+    queryFn: () => apiClient.searchDashboard(activeWorkspaceId!, searchQuery),
+    enabled: Boolean(activeWorkspaceId) && searchQuery.trim().length >= 2,
+  });
+
+  const pendingApprovals = overviewQuery.data?.counts.pending_approvals ?? 0;
+
+  const allItems = NAV_GROUPS.flatMap((g) => g.items);
   const currentCrumb =
-    NAV_ITEMS.find((item) => item.to === location.pathname)?.label ?? "Workspace";
+    allItems.find((item) =>
+      item.to === "/" ? location.pathname === "/" : location.pathname.startsWith(item.to),
+    )?.label ?? "Dashboard";
 
   return (
-    <div className="min-h-screen flex bg-slate-950 text-slate-100">
+    <div className="opspilot-shell min-h-screen flex bg-slate-950 text-slate-100">
       <aside
         className={`${
-          collapsed ? "w-16" : "w-60"
-        } shrink-0 border-r border-slate-800 bg-slate-900 flex flex-col transition-all duration-150`}
+          collapsed ? "w-16" : "w-64"
+        } border-r border-slate-800 bg-slate-900 flex flex-col transition-all duration-200 shrink-0`}
       >
-        <div className="h-14 flex items-center justify-between px-4 border-b border-slate-800">
+        <div className="h-14 px-4 flex items-center justify-between border-b border-slate-800">
           {!collapsed && (
-            <Link to="/" className="flex items-center gap-2 font-semibold text-white">
-              <ShieldCheck className="h-5 w-5 text-emerald-400" />
-              <span>OpsPilot</span>
-            </Link>
+            <span className="font-semibold tracking-tight text-emerald-400">OpsPilot</span>
           )}
           <button
             type="button"
-            onClick={() => setCollapsed((prev) => !prev)}
             aria-label="Toggle sidebar"
-            className="rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            onClick={() => setCollapsed((prev) => !prev)}
+            className="p-1.5 rounded-md text-slate-400 hover:bg-slate-800 hover:text-slate-100"
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
         </div>
 
-        <nav className="flex-1 p-2 space-y-1">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === "/"}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? "bg-emerald-500/15 text-emerald-300"
-                    : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-                }`
-              }
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>{label}</span>}
-            </NavLink>
+        <nav className="flex-1 p-2 space-y-4 overflow-y-auto">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.group}>
+              {!collapsed && (
+                <div className="px-3 pb-1 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
+                  {group.group}
+                </div>
+              )}
+              <div className="space-y-0.5">
+                {group.items.map(({ to, label, icon: Icon, badgeKey }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={to === "/"}
+                    className={({ isActive }) =>
+                      `flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                        isActive
+                          ? "bg-emerald-500/15 text-emerald-400"
+                          : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
+                      }`
+                    }
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {!collapsed && <span className="truncate">{label}</span>}
+                    </span>
+                    {!collapsed && badgeKey === "approvals" && pendingApprovals > 0 && (
+                      <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
+                        {pendingApprovals}
+                      </span>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
 
@@ -96,13 +177,89 @@ export function Layout() {
 
       <div className="flex-1 flex flex-col min-w-0">
         <header className="h-14 border-b border-slate-800 bg-slate-900/60 px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-sm text-slate-400">
+          <div className="flex items-center gap-2 text-sm text-slate-400 shrink-0">
             <span>OpsPilot</span>
             <span>/</span>
             <span className="font-medium text-slate-100">{currentCrumb}</span>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="relative flex-1 max-w-md">
+            <div className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5">
+              <Search className="h-4 w-4 text-slate-400 shrink-0" />
+              <input
+                type="search"
+                aria-label="Global workspace search"
+                value={searchQuery}
+                onFocus={() => setSearchOpen(true)}
+                onBlur={() => setTimeout(() => setSearchOpen(false), 180)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setSearchOpen(true);
+                }}
+                placeholder="Search incidents, investigations, memories, tools..."
+                className="w-full bg-transparent text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
+              />
+            </div>
+
+            {searchOpen && searchQuery.trim().length >= 2 && searchResultsQuery.data && (
+              <div className="opspilot-card absolute left-0 right-0 top-11 z-50 rounded-xl border border-slate-700 bg-slate-900 p-3 shadow-xl space-y-2 max-h-80 overflow-y-auto text-xs">
+                <div className="text-[11px] font-semibold text-slate-400">
+                  Results for &ldquo;{searchResultsQuery.data.query}&rdquo;
+                </div>
+                {searchResultsQuery.data.incidents.map((inc) => (
+                  <button
+                    key={inc.id}
+                    type="button"
+                    onClick={() => navigate("/incidents")}
+                    className="w-full text-left rounded-md px-2 py-1.5 hover:bg-slate-800 flex items-center justify-between"
+                  >
+                    <span className="truncate">{inc.title}</span>
+                    <span className="text-[10px] text-amber-300 uppercase">{inc.severity}</span>
+                  </button>
+                ))}
+                {searchResultsQuery.data.investigations.map((inv) => (
+                  <button
+                    key={inv.id}
+                    type="button"
+                    onClick={() => navigate("/investigations")}
+                    className="w-full text-left rounded-md px-2 py-1.5 hover:bg-slate-800 flex items-center justify-between"
+                  >
+                    <span className="truncate">Investigation: {inv.summary || inv.id}</span>
+                    <span className="text-[10px] text-emerald-300">{inv.status}</span>
+                  </button>
+                ))}
+                {searchResultsQuery.data.tools.map((tool) => (
+                  <button
+                    key={tool.name}
+                    type="button"
+                    onClick={() => navigate("/tools")}
+                    className="w-full text-left rounded-md px-2 py-1.5 hover:bg-slate-800 flex items-center justify-between"
+                  >
+                    <span className="font-mono text-sky-300">{tool.name}</span>
+                    <span className="text-[10px] text-slate-400">{tool.category}</span>
+                  </button>
+                ))}
+                {searchResultsQuery.data.incidents.length === 0 &&
+                  searchResultsQuery.data.investigations.length === 0 &&
+                  searchResultsQuery.data.tools.length === 0 &&
+                  searchResultsQuery.data.memories.length === 0 && (
+                    <div className="text-slate-500 py-1">No matching workspace records.</div>
+                  )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              aria-label="Toggle color theme"
+              onClick={toggleTheme}
+              className="rounded-lg border border-slate-700 bg-slate-800 p-2 text-slate-300 hover:bg-slate-700"
+              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+
             {user && user.workspaces.length > 0 && (
               <select
                 aria-label="Active workspace"
@@ -118,7 +275,7 @@ export function Layout() {
               </select>
             )}
             {user && (
-              <div className="text-right">
+              <div className="text-right hidden sm:block">
                 <div className="text-xs font-medium text-slate-200">{user.email}</div>
                 {activeWorkspace && (
                   <div className="text-[11px] text-emerald-400">Role: {activeWorkspace.role}</div>

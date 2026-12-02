@@ -4,13 +4,19 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Layout } from "./components/Layout";
 import { LoadingState } from "./components/StateViews";
 import { AuthProvider, useAuth } from "./lib/auth-context";
+import { ThemeProvider } from "./lib/theme-context";
+import { AgentStudioPage } from "./pages/AgentStudioPage";
+import { AnalyticsPage } from "./pages/AnalyticsPage";
+import { ApprovalsPage } from "./pages/ApprovalsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { IncidentsPage } from "./pages/IncidentsPage";
 import { InvestigationsPage } from "./pages/InvestigationsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MemoryPage } from "./pages/MemoryPage";
+import { ObservabilityPage } from "./pages/ObservabilityPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { SandboxLabPage } from "./pages/SandboxLabPage";
+import { ServicesPage } from "./pages/ServicesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { ToolPlaygroundPage } from "./pages/ToolPlaygroundPage";
 import { WorkspacesPage } from "./pages/WorkspacesPage";
@@ -28,7 +34,7 @@ function ProtectedRoutes() {
   const { user, isLoading } = useAuth();
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 p-6">
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
         <LoadingState label="Restoring session..." />
       </div>
     );
@@ -42,27 +48,36 @@ function ProtectedRoutes() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <BrowserRouter>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route element={<ProtectedRoutes />}>
-                <Route path="/" element={<DashboardPage />} />
-                <Route path="/workspaces" element={<WorkspacesPage />} />
-                <Route path="/projects" element={<ProjectsPage />} />
-                <Route path="/incidents" element={<IncidentsPage />} />
-                <Route path="/investigations" element={<InvestigationsPage />} />
-                <Route path="/memory" element={<MemoryPage />} />
-                <Route path="/sandbox" element={<SandboxLabPage />} />
-                <Route path="/tools" element={<ToolPlaygroundPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
-              </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </BrowserRouter>
-        </AuthProvider>
-      </QueryClientProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <BrowserRouter>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route element={<ProtectedRoutes />}>
+                  <Route path="/" element={<DashboardPage />} />
+                  <Route path="/incidents" element={<IncidentsPage />} />
+                  <Route path="/investigations" element={<InvestigationsPage />} />
+                  <Route path="/approvals" element={<ApprovalsPage />} />
+                  <Route path="/services" element={<ServicesPage />} />
+                  <Route path="/logs" element={<ObservabilityPage mode="logs" />} />
+                  <Route path="/metrics" element={<ObservabilityPage mode="metrics" />} />
+                  <Route path="/traces" element={<ObservabilityPage mode="traces" />} />
+                  <Route path="/agent-studio" element={<AgentStudioPage />} />
+                  <Route path="/memory" element={<MemoryPage />} />
+                  <Route path="/analytics" element={<AnalyticsPage />} />
+                  <Route path="/sandbox" element={<SandboxLabPage />} />
+                  <Route path="/tools" element={<ToolPlaygroundPage />} />
+                  <Route path="/workspaces" element={<WorkspacesPage />} />
+                  <Route path="/projects" element={<ProjectsPage />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                </Route>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </BrowserRouter>
+          </AuthProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }
