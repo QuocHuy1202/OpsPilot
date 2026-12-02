@@ -244,3 +244,12 @@
 | Frontend (`/assistant`, `/monitoring`, Bell) | COMPLETED | `AssistantPage.tsx`, `MonitoringPage.tsx`, `Layout.tsx` notification bell + unread count |
 | Tests & Validation Scripts | COMPLETED | `test_phase13_assistant_monitoring.py`, `scripts/validate-phase13.py` (5 deterministic validators) |
 | Real Antigravity Pilot & Playwright E2E | BLOCKED | `agy`/`codex` CLIs `NOT_INSTALLED`, `playwright` not installed; awaiting Antigravity MCP session + quota authorization |
+
+## Phase 14: Real AI Runtime Validation, E2E Testing & Release Candidate (`v1.0.0-rc.2`)
+| Deliverable | Status | Notes |
+|---|---|---|
+| Repository, Docker & Runtime Audit | COMPLETED | Live Docker Compose stack verified (`11` healthy containers); `Antigravity IDE 1.107.0` installed; `agy`/`codex` CLIs `NOT_INSTALLED` |
+| Security & Reliability Regression Suite | COMPLETED | `test_phase14_security_and_reliability.py` (cross-workspace isolation, distributed scheduler lock, mandatory safety flags) |
+| Release Docs, User Guide & Checklist | COMPLETED | `CHANGELOG.md` (`v1.0.0-rc.2`), `SECURITY.md`, `docs/user-guide.md`, `docs/real-runtime-validation.md`, `docs/final-evaluation-report.md`, `docs/security-validation-report.md`, `docs/release-checklist.md`, `docs/demo-script.md` |
+| Real Antigravity `INC-001` Pilot & 5-Scenario Eval | BLOCKED | Awaiting user Antigravity MCP client connection & Google AI Pro quota authorization |
+| Playwright Automated Browser E2E | BLOCKED | `playwright` not installed locally |
