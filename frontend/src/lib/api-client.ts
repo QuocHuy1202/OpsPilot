@@ -906,6 +906,7 @@ export const apiClient = {
       idempotency_key?: string;
       service_name?: string;
       execution_mode?: string;
+      external_project_id?: string;
     },
   ) =>
     request<SendMessageResponse>(
@@ -986,6 +987,71 @@ export const apiClient = {
   generateReport: (workspaceId: string, reportType = "CURRENT_SYSTEM_HEALTH") =>
     request<OperationalReportItem>(
       `/api/v1/workspaces/${workspaceId}/reports?report_type=${encodeURIComponent(reportType)}`,
+    ),
+  listExternalProjects: (workspaceId: string) =>
+    request<ExternalProjectItem[]>(`/api/v1/workspaces/${workspaceId}/external-projects`),
+  registerExternalProject: (
+    workspaceId: string,
+    payload: {
+      name: string;
+      connection_type: string;
+      root_path: string;
+      read_only: boolean;
+      consent_granted: boolean;
+    },
+  ) =>
+    request<ExternalProjectItem>(`/api/v1/workspaces/${workspaceId}/external-projects`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  testExternalProject: (workspaceId: string, projectId: string) =>
+    request<Record<string, unknown>>(
+      `/api/v1/workspaces/${workspaceId}/external-projects/${projectId}/test`,
+      { method: "POST" },
+    ),
+  disconnectExternalProject: (workspaceId: string, projectId: string) =>
+    request<ExternalProjectItem>(
+      `/api/v1/workspaces/${workspaceId}/external-projects/${projectId}/disconnect`,
+      { method: "POST" },
+    ),
+  getConnectorStatus: (workspaceId: string) =>
+    request<
+      Array<{
+        holder_id: string;
+        status: string;
+        allowed_roots: string[];
+        last_heartbeat_at: string;
+      }>
+    >(`/api/v1/workspaces/${workspaceId}/external-projects/connector/status`),
+  listExternalProjects: (workspaceId: string) =>
+    request<ExternalProjectItem[]>(`/api/v1/workspaces/${workspaceId}/external-projects`),
+  registerExternalProject: (
+    workspaceId: string,
+    payload: {
+      name: string;
+      connection_type: string;
+      root_path: string;
+      read_only: boolean;
+      consent_granted: boolean;
+    },
+  ) =>
+    request<ExternalProjectItem>(`/api/v1/workspaces/${workspaceId}/external-projects`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  testExternalProject: (workspaceId: string, projectId: string) =>
+    request<Record<string, unknown>>(
+      `/api/v1/workspaces/${workspaceId}/external-projects/${projectId}/test`,
+      { method: "POST" },
+    ),
+  disconnectExternalProject: (workspaceId: string, projectId: string) =>
+    request<ExternalProjectItem>(
+      `/api/v1/workspaces/${workspaceId}/external-projects/${projectId}/disconnect`,
+      { method: "POST" },
+    ),
+  getConnectorStatus: (workspaceId: string) =>
+    request<Array<{ holder_id: string; status: string; allowed_roots: string[]; last_heartbeat_at: string }>>(
+      `/api/v1/workspaces/${workspaceId}/external-projects/connector/status`,
     ),
 };
 
@@ -1397,4 +1463,28 @@ export interface OperationalReportItem {
   health_classification: "Healthy" | "Degraded" | "Unavailable" | "Unknown";
   metrics: Record<string, number>;
   summary: string;
+}
+
+export interface ExternalProjectItem {
+  id: string;
+  workspace_id: string;
+  name: string;
+  connection_type: string;
+  root_path: string;
+  status: string;
+  read_only: boolean;
+  consent_granted: boolean;
+  detected_stack: {
+    languages?: string[];
+    frameworks?: string[];
+    manifests?: string[];
+    file_count_indexed?: number;
+  };
+  git_summary: {
+    is_git_repo?: boolean;
+    status_short?: string;
+    recent_commits?: string;
+  };
+  last_synced_at: string | null;
+  created_at: string;
 }

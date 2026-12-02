@@ -30,6 +30,7 @@ export function AssistantPage() {
   const [selectedConvId, setSelectedConvId] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState("");
   const [serviceName, setServiceName] = useState("orders-api-sandbox");
+  const [externalProjectId, setExternalProjectId] = useState<string>("");
   const [runtimeMode, setRuntimeMode] = useState("deterministic_test");
   const [draft, setDraft] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -53,6 +54,12 @@ export function AssistantPage() {
   const runtimesQuery = useQuery({
     queryKey: ["runtimes-health", activeWorkspaceId],
     queryFn: () => apiClient.listRuntimes(activeWorkspaceId!),
+    enabled: Boolean(activeWorkspaceId),
+  });
+
+  const extProjectsQuery = useQuery({
+    queryKey: ["external-projects", activeWorkspaceId],
+    queryFn: () => apiClient.listExternalProjects(activeWorkspaceId!),
     enabled: Boolean(activeWorkspaceId),
   });
 
@@ -123,6 +130,7 @@ export function AssistantPage() {
         idempotency_key: `ui-${Date.now()}`,
         service_name: serviceName,
         execution_mode: runtimeMode,
+        external_project_id: externalProjectId || undefined,
       });
     },
     onSuccess: () => {
@@ -366,6 +374,21 @@ export function AssistantPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <select
+              aria-label={t("assistant.projectLabel")}
+              value={externalProjectId}
+              onChange={(e) => setExternalProjectId(e.target.value)}
+              className="opspilot-input rounded-lg px-2.5 py-1.5"
+            >
+              <option value="">{t("assistant.sandboxDefault")}</option>
+              {(extProjectsQuery.data ?? [])
+                .filter((p) => p.status === "CONNECTED")
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+            </select>
             <select
               aria-label="Target service"
               value={serviceName}

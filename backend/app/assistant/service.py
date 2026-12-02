@@ -358,6 +358,48 @@ async def send_message(
             )
         )
         run.status = "COMPLETED"
+    elif payload.external_project_id is not None:
+        from app.projects.service import execute_project_tool
+
+        lower_msg = payload.content.lower()
+        proj_tool = (
+            "get_project_git_diff"
+            if any(k in lower_msg for k in ("git", "diff", "commit", "changes"))
+            else "discover_api_routes"
+            if any(k in lower_msg for k in ("api", "route", "endpoint"))
+            else "search_project_code"
+            if any(k in lower_msg for k in ("auth", "bug", "query", "search", "find"))
+            else "get_project_overview"
+        )
+        proj_res = await execute_project_tool(
+            session,
+            workspace_id=conv.workspace_id,
+            project_id=payload.external_project_id,
+            tool_name=proj_tool,
+            args={"query": payload.content.split()[-1] if payload.content.split() else ""},
+        )
+        evidence_refs.append(
+            {
+                "evidence_id": f"project:{payload.external_project_id}:{proj_tool}",
+                "source": proj_tool,
+                "service": str(payload.external_project_id),
+                "status": "OK",
+                "summary": f"Static project analysis via {proj_tool}",
+            }
+        )
+        reply_text = (
+            f"[Static Code Analysis via `{proj_tool}`] Inspected external project "
+            f"`{payload.external_project_id}` (read-only). Runtime telemetry is not inferred from "
+            "source code alone."
+        )
+        blocks.append(
+            ContentBlock(
+                block_type="evidence_refs",
+                title=f"External Project: {proj_tool}",
+                data={"analysis_scope": "STATIC_INDEX_ONLY", "result": proj_res},
+            )
+        )
+        run.status = "COMPLETED"
     elif workflow in ("READ_ONLY_TOOL", "DATABASE_DIAGNOSTIC"):
         target_svc = resolution.extracted_service or "orders-api-sandbox"
         tool_map = {

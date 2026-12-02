@@ -109,6 +109,7 @@ class SendMessageRequest(BaseModel):
     idempotency_key: str | None = Field(default=None, max_length=128)
     service_name: str | None = Field(default=None, max_length=128)
     execution_mode: str | None = Field(default=None, max_length=40)
+    external_project_id: UUID | None = None
 
 
 class ConversationResponse(BaseModel):
