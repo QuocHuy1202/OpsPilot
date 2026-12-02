@@ -254,7 +254,9 @@ async def run_investigation_by_id(
                             category=str(h.get("category", "unknown"))[:64],
                             affected_service=str(h.get("affected_service", "unknown"))[:128],
                             status=str(h.get("status", "INCONCLUSIVE")),
-                            confidence_level=str(h.get("confidence_level", "INSUFFICIENT_EVIDENCE")),
+                            confidence_level=str(
+                                h.get("confidence_level", "INSUFFICIENT_EVIDENCE")
+                            ),
                             support_score=float(h.get("support_score", 0.0)),
                             hypothesis_json=h,
                         )

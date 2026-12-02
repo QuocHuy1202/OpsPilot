@@ -45,9 +45,7 @@ def build_root_cause_report(
     supporting = [lk for lk in rca_result.hypothesis_evidence if lk.relationship == "SUPPORTS"]
     opposing = [lk for lk in rca_result.hypothesis_evidence if lk.relationship == "CONTRADICTS"]
     alternatives = [
-        h
-        for h in rca_result.hypotheses
-        if not top_hyp or h.hypothesis_id != top_hyp.hypothesis_id
+        h for h in rca_result.hypotheses if not top_hyp or h.hypothesis_id != top_hyp.hypothesis_id
     ]
 
     data_limitations = list(rca_result.confidence_assessment.limitations)
@@ -115,7 +113,9 @@ def build_root_cause_report(
         confidence_assessment=rca_result.confidence_assessment,
         observed_impact=observed_symptoms[:2],
         unresolved_questions=[
-            req.missing_evidence_description for req in rca_result.follow_up_requests if not req.resolved
+            req.missing_evidence_description
+            for req in rca_result.follow_up_requests
+            if not req.resolved
         ],
         data_limitations=data_limitations,
         critic_review_status=critic_verdict,

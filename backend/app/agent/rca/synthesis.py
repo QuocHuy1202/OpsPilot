@@ -88,7 +88,9 @@ def _extract_deterministic_candidates(
             code_evs.append(ev)
 
     # Analyze database observations (pool saturation vs missing index / seq scan)
-    inc_text = f"{incident_context.get('title', '')} {incident_context.get('description', '')}".lower()
+    inc_text = (
+        f"{incident_context.get('title', '')} {incident_context.get('description', '')}".lower()
+    )
     pool_saturated = False
     seq_scan_slow = False
     db_pool_refs: list[str] = []
@@ -102,11 +104,26 @@ def _extract_deterministic_candidates(
             app_pool = obs.get("application_pool") or {}
             util = float(app_pool.get("utilization", 0.0) or 0.0)
             avail = app_pool.get("available")
-            if util >= 0.8 or avail == 0 or ("503" in inc_text and float(app_pool.get("acquisition_timeouts_total", 0.0) or 0.0) > 0):
+            if (
+                util >= 0.8
+                or avail == 0
+                or (
+                    "503" in inc_text
+                    and float(app_pool.get("acquisition_timeouts_total", 0.0) or 0.0) > 0
+                )
+            ):
                 pool_saturated = True
-        if "seq scan" in obs_str or "explain" in str(ev.get("source_ref", "")).lower() or "indexes" in str(ev.get("source_ref", "")).lower():
+        if (
+            "seq scan" in obs_str
+            or "explain" in str(ev.get("source_ref", "")).lower()
+            or "indexes" in str(ev.get("source_ref", "")).lower()
+        ):
             db_index_refs.append(ev_id)
-            if "seq scan" in obs_str or "execution_time" in obs_str or ("explain" in ev_id and "customer" in inc_text):
+            if (
+                "seq scan" in obs_str
+                or "execution_time" in obs_str
+                or ("explain" in ev_id and "customer" in inc_text)
+            ):
                 seq_scan_slow = True
 
     # Analyze logs/traces for HTTP 500 KeyError / 502 dependency / 503 pool timeout
@@ -120,7 +137,11 @@ def _extract_deterministic_candidates(
         log_refs.append(ev_id)
         if "keyerror" in obs_str or ("500" in obs_str and "500" in inc_text):
             has_keyerror_500 = True
-        if "502" in obs_str or "bad gateway" in obs_str or ("inventory" in obs_str and "502" in inc_text):
+        if (
+            "502" in obs_str
+            or "bad gateway" in obs_str
+            or ("inventory" in obs_str and "502" in inc_text)
+        ):
             has_dep_502 = True
         if "503" in obs_str or "pool" in obs_str or ("timeout" in obs_str and "503" in inc_text):
             has_pool_503 = True
@@ -174,7 +195,10 @@ def _extract_deterministic_candidates(
                 affected_service="orders-api-sandbox",
                 affected_resource="postgres:orders",
                 proposed_cause="Missing database index on orders lookup predicate forces full sequential scans.",
-                expected_symptoms=["High p95 query/API latency", "Sequential scan in EXPLAIN output"],
+                expected_symptoms=[
+                    "High p95 query/API latency",
+                    "Sequential scan in EXPLAIN output",
+                ],
                 supporting_evidence_ids=refs,
                 missing_evidence=[] if db_index_refs else ["EXPLAIN ANALYZE plan on orders table"],
                 causal_explanation="Missing index causes sequential scans on orders, inflating query and API p95 latency.",
@@ -207,7 +231,9 @@ def _extract_deterministic_candidates(
                 proposed_cause="Application DB connection pool capacity is saturated by concurrent requests.",
                 expected_symptoms=["HTTP 503 responses", "Pool checked-out/waiting saturation"],
                 supporting_evidence_ids=refs,
-                missing_evidence=[] if db_pool_refs else ["Application connection pool saturation metrics"],
+                missing_evidence=[]
+                if db_pool_refs
+                else ["Application connection pool saturation metrics"],
                 causal_explanation="Exhausted pool blocks incoming requests until checkout timeout, returning HTTP 503.",
                 alternative_explanations=["Slow downstream query holding connections open"],
                 status="PROPOSED",
@@ -227,7 +253,9 @@ def _extract_deterministic_candidates(
     if has_keyerror_500:
         hid = f"hyp_{uuid4().hex[:8]}"
         refs = (log_refs + code_refs + metric_refs)[:4]
-        missing = [] if code_refs else ["Recent Git diff and deployment metadata for orders-api-sandbox"]
+        missing = (
+            [] if code_refs else ["Recent Git diff and deployment metadata for orders-api-sandbox"]
+        )
         hypotheses.append(
             Hypothesis(
                 hypothesis_id=hid,
@@ -282,11 +310,16 @@ def _extract_deterministic_candidates(
                 affected_service="inventory-service-sandbox",
                 affected_resource="orders->inventory HTTP client",
                 proposed_cause="Downstream inventory-service-sandbox is unhealthy or failing reservation calls.",
-                expected_symptoms=["HTTP 502 responses on order creation", "Unhealthy inventory service probe"],
+                expected_symptoms=[
+                    "HTTP 502 responses on order creation",
+                    "Unhealthy inventory service probe",
+                ],
                 supporting_evidence_ids=refs,
                 missing_evidence=[] if dep_refs else ["Inventory service health check"],
                 causal_explanation="Downstream inventory service errors propagate as HTTP 502 Bad Gateway in orders-api.",
-                alternative_explanations=["Network partition between orders-api and inventory-service"],
+                alternative_explanations=[
+                    "Network partition between orders-api and inventory-service"
+                ],
                 status="PROPOSED",
             )
         )
@@ -301,7 +334,10 @@ def _extract_deterministic_candidates(
                 )
             )
 
-    if high_cpu and ("statistics" in str(incident_context.get("description", "")).lower() or "cpu" in str(incident_context.get("description", "")).lower()):
+    if high_cpu and (
+        "statistics" in str(incident_context.get("description", "")).lower()
+        or "cpu" in str(incident_context.get("description", "")).lower()
+    ):
         hid = f"hyp_{uuid4().hex[:8]}"
         refs = (metric_refs + db_index_refs + code_refs)[:4]
         hypotheses.append(
@@ -313,11 +349,18 @@ def _extract_deterministic_candidates(
                 affected_service="orders-api-sandbox",
                 affected_resource="GET /api/orders/statistics",
                 proposed_cause="Unbounded CPU-intensive aggregation or N+1 computation saturates worker CPU.",
-                expected_symptoms=["Elevated process CPU utilization", "Latency spike on statistics endpoint"],
+                expected_symptoms=[
+                    "Elevated process CPU utilization",
+                    "Latency spike on statistics endpoint",
+                ],
                 supporting_evidence_ids=refs,
-                missing_evidence=[] if code_refs else ["Recent code/commit inspection for statistics handler"],
+                missing_evidence=[]
+                if code_refs
+                else ["Recent code/commit inspection for statistics handler"],
                 causal_explanation="CPU saturation delays event-loop/worker execution across statistics requests.",
-                alternative_explanations=["Concurrent database contention slowing response serialization"],
+                alternative_explanations=[
+                    "Concurrent database contention slowing response serialization"
+                ],
                 status="PROPOSED",
             )
         )
@@ -489,7 +532,9 @@ async def run_rca_synthesis(
             new_status = "WEAKLY_SUPPORTED"
         else:
             new_status = "INCONCLUSIVE"
-        scored_hyps.append(h.model_copy(update={"support_score": sc.total_score, "status": new_status}))
+        scored_hyps.append(
+            h.model_copy(update={"support_score": sc.total_score, "status": new_status})
+        )
 
     scores.sort(key=lambda s: s.total_score, reverse=True)
     score_by_id = {s.hypothesis_id: s for s in scores}
@@ -506,7 +551,11 @@ async def run_rca_synthesis(
     )
 
     selected: list[Hypothesis] = []
-    if top_hyp and confidence.confidence_level in ("HIGH", "MEDIUM") and top_hyp.supporting_evidence_ids:
+    if (
+        top_hyp
+        and confidence.confidence_level in ("HIGH", "MEDIUM")
+        and top_hyp.supporting_evidence_ids
+    ):
         selected_hyp = top_hyp.model_copy(
             update={"status": "SELECTED", "confidence_level": confidence.confidence_level}
         )

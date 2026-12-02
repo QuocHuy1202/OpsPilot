@@ -431,7 +431,9 @@ async def root_cause_analysis_node(state: InvestigationState) -> dict[str, Any]:
         "rca.hypotheses.ranked",
         {
             "hypothesis_count": len(result.hypotheses),
-            "top_score": result.hypothesis_scores[0].total_score if result.hypothesis_scores else 0.0,
+            "top_score": result.hypothesis_scores[0].total_score
+            if result.hypothesis_scores
+            else 0.0,
             "confidence_level": result.confidence_assessment.confidence_level,
         },
     )
@@ -488,26 +490,33 @@ async def rca_critic_review_node(state: InvestigationState) -> dict[str, Any]:
     if await rt.is_cancelling():
         return {"cancellation_requested": True}
 
-    await rt.emit_event("rca.review.started", {"rca_iteration": state.get("rca_iteration_count", 1)})
+    await rt.emit_event(
+        "rca.review.started", {"rca_iteration": state.get("rca_iteration_count", 1)}
+    )
 
     rca_res = RootCauseAnalysisResult(
         rca_status=state.get("rca_status", "INCONCLUSIVE"),
         hypotheses=parse_existing_hypotheses(list(state.get("hypotheses") or [])),
-        hypothesis_revisions=parse_existing_revisions(list(state.get("hypothesis_revisions") or [])),
+        hypothesis_revisions=parse_existing_revisions(
+            list(state.get("hypothesis_revisions") or [])
+        ),
         hypothesis_evidence=[
             item
             for item in (
-                __import__("app.agent.rca.contracts", fromlist=["HypothesisEvidence"]).HypothesisEvidence.model_validate(e)
+                __import__(
+                    "app.agent.rca.contracts", fromlist=["HypothesisEvidence"]
+                ).HypothesisEvidence.model_validate(e)
                 for e in (state.get("hypothesis_evidence") or [])
             )
         ],
-        causal_graph=__import__("app.agent.rca.contracts", fromlist=["CausalGraph"]).CausalGraph.model_validate(
-            state.get("causal_graph") or {}
+        causal_graph=__import__(
+            "app.agent.rca.contracts", fromlist=["CausalGraph"]
+        ).CausalGraph.model_validate(state.get("causal_graph") or {}),
+        selected_root_causes=parse_existing_hypotheses(
+            list(state.get("selected_root_causes") or [])
         ),
-        selected_root_causes=parse_existing_hypotheses(list(state.get("selected_root_causes") or [])),
         confidence_assessment=ConfidenceAssessment.model_validate(
-            state.get("confidence_assessment")
-            or {"confidence_level": "INSUFFICIENT_EVIDENCE"}
+            state.get("confidence_assessment") or {"confidence_level": "INSUFFICIENT_EVIDENCE"}
         ),
         follow_up_requests=[
             FollowUpInvestigationRequest.model_validate(f)
@@ -552,7 +561,11 @@ async def finalize_investigation_node(state: InvestigationState) -> dict[str, An
     else:
         status = "COMPLETED"
         review_verdict = str((state.get("rca_review_result") or {}).get("verdict", ""))
-        rca_status = "COMPLETED" if review_verdict == "ACCEPT" and state.get("selected_root_causes") else "INCONCLUSIVE"
+        rca_status = (
+            "COMPLETED"
+            if review_verdict == "ACCEPT" and state.get("selected_root_causes")
+            else "INCONCLUSIVE"
+        )
         summary = decision_dict.get("summary") or "Investigation completed with collected evidence."
 
     # Build immutable RootCauseReport snapshot when RCA ran or terminated
@@ -569,7 +582,9 @@ async def finalize_investigation_node(state: InvestigationState) -> dict[str, An
     rca_res_obj = RootCauseAnalysisResult(
         rca_status=rca_status,
         hypotheses=parse_existing_hypotheses(list(state.get("hypotheses") or [])),
-        hypothesis_revisions=parse_existing_revisions(list(state.get("hypothesis_revisions") or [])),
+        hypothesis_revisions=parse_existing_revisions(
+            list(state.get("hypothesis_revisions") or [])
+        ),
         hypothesis_evidence=[
             HypothesisEvidence.model_validate(e) for e in (state.get("hypothesis_evidence") or [])
         ],
@@ -584,12 +599,13 @@ async def finalize_investigation_node(state: InvestigationState) -> dict[str, An
         incident_timeline=[
             TimelineEvent.model_validate(t) for t in (state.get("incident_timeline") or [])
         ],
-        selected_root_causes=parse_existing_hypotheses(list(state.get("selected_root_causes") or [])),
+        selected_root_causes=parse_existing_hypotheses(
+            list(state.get("selected_root_causes") or [])
+        ),
         contributing_factors=list(state.get("contributing_factors") or []),
         triggering_events=list(state.get("triggering_events") or []),
         unresolved_contradictions=[
-            Contradiction.model_validate(c)
-            for c in (state.get("unresolved_contradictions") or [])
+            Contradiction.model_validate(c) for c in (state.get("unresolved_contradictions") or [])
         ],
         confidence_assessment=ConfidenceAssessment.model_validate(conf_raw),
         follow_up_requests=[

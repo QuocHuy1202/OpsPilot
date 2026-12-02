@@ -186,7 +186,11 @@ def test_scoring_confidence_temporal_and_causal_graph() -> None:
     assert timeline[0].timestamp_utc <= timeline[1].timestamp_utc
 
     bad_graph = CausalGraph(
-        nodes=[CausalNode(node_id="n1", node_type="ROOT_CAUSE", title="Node A", evidence_refs=["ev_m1"])],
+        nodes=[
+            CausalNode(
+                node_id="n1", node_type="ROOT_CAUSE", title="Node A", evidence_refs=["ev_m1"]
+            )
+        ],
         edges=[
             CausalEdge(
                 source_node_id="n1",

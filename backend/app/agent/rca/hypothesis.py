@@ -84,7 +84,9 @@ def merge_and_deduplicate_hypotheses(
                 }
             )
             by_fp[fp] = updated
-            idx = next(i for i, item in enumerate(ordered) if item.hypothesis_id == prev.hypothesis_id)
+            idx = next(
+                i for i, item in enumerate(ordered) if item.hypothesis_id == prev.hypothesis_id
+            )
             ordered[idx] = updated
             revisions.append(
                 HypothesisRevision(

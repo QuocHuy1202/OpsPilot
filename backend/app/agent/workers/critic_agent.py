@@ -81,15 +81,11 @@ async def run_rca_critic_review(
             evidence_records=evidence_records,
         )
         if mode == "deterministic_test" or det_review.verdict != "ACCEPT":
-            AGENT_DURATION_SECONDS.labels(agent_id="critic_agent").observe(
-                time.perf_counter() - t0
-            )
+            AGENT_DURATION_SECONDS.labels(agent_id="critic_agent").observe(time.perf_counter() - t0)
             return det_review
 
         if not await budget.reserve_llm_call():
-            AGENT_DURATION_SECONDS.labels(agent_id="critic_agent").observe(
-                time.perf_counter() - t0
-            )
+            AGENT_DURATION_SECONDS.labels(agent_id="critic_agent").observe(time.perf_counter() - t0)
             return det_review
 
         import json

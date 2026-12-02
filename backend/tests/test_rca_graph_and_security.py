@@ -132,7 +132,9 @@ async def test_rca_inconclusive_when_healthy_and_no_fault_evidence() -> None:
         assert res_inv.status in ("COMPLETED", "INCONCLUSIVE")
         async with factory() as s:
             rep = (
-                await s.execute(select(RCAReportRecord).where(RCAReportRecord.investigation_id == inv_id))
+                await s.execute(
+                    select(RCAReportRecord).where(RCAReportRecord.investigation_id == inv_id)
+                )
             ).scalar_one()
             assert rep.rca_status == "INCONCLUSIVE"
             assert rep.confidence_level == "INSUFFICIENT_EVIDENCE"
@@ -176,7 +178,9 @@ async def test_rca_api_workspace_isolation_and_endpoints(
     inv_id = created.json()["id"]
 
     # Same-workspace empty RCA view works; cross-workspace is 403
-    ok_rca = await client.get(f"/api/v1/workspaces/{ws_id}/investigations/{inv_id}/rca", headers=inv_h)
+    ok_rca = await client.get(
+        f"/api/v1/workspaces/{ws_id}/investigations/{inv_id}/rca", headers=inv_h
+    )
     assert ok_rca.status_code == 200
     assert ok_rca.json()["has_rca"] is False
 
@@ -184,6 +188,8 @@ async def test_rca_api_workspace_isolation_and_endpoints(
         f"/api/v1/workspaces/{other_ws_id}/investigations/{inv_id}/rca", headers=inv_h
     )
     assert cross.status_code == 403
-    await client.get(f"/api/v1/workspaces/{ws_id}/investigations/{inv_id}/rca/reports", headers=inv_h)
+    await client.get(
+        f"/api/v1/workspaces/{ws_id}/investigations/{inv_id}/rca/reports", headers=inv_h
+    )
     # Also verify hypothesis table importable
     assert RCAHypothesisRecord.__tablename__ == "rca_hypotheses"

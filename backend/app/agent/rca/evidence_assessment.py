@@ -131,7 +131,9 @@ def assess_evidence_quality(
             sampling_lim = "Evidence output was partial or truncated."
             notes.append(sampling_lim)
         if grp_n > 1:
-            notes.append(f"Shares underlying source group '{grp}' with {grp_n - 1} other record(s).")
+            notes.append(
+                f"Shares underlying source group '{grp}' with {grp_n - 1} other record(s)."
+            )
         if is_tool_error:
             notes.append("Record reflects a tool execution failure rather than normal telemetry.")
 

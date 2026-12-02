@@ -553,25 +553,33 @@ async def get_investigation_rca(
     """Return latest RCA summary, report, and Critic review for an investigation."""
     await _get_scoped_investigation(session, workspace_id, investigation_id)
     report_row = (
-        await session.execute(
-            select(RCAReportRecord)
-            .where(
-                RCAReportRecord.investigation_id == investigation_id,
-                RCAReportRecord.workspace_id == workspace_id,
+        (
+            await session.execute(
+                select(RCAReportRecord)
+                .where(
+                    RCAReportRecord.investigation_id == investigation_id,
+                    RCAReportRecord.workspace_id == workspace_id,
+                )
+                .order_by(RCAReportRecord.report_version.desc(), RCAReportRecord.created_at.desc())
             )
-            .order_by(RCAReportRecord.report_version.desc(), RCAReportRecord.created_at.desc())
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     review_row = (
-        await session.execute(
-            select(RCAReviewRecord)
-            .where(
-                RCAReviewRecord.investigation_id == investigation_id,
-                RCAReviewRecord.workspace_id == workspace_id,
+        (
+            await session.execute(
+                select(RCAReviewRecord)
+                .where(
+                    RCAReviewRecord.investigation_id == investigation_id,
+                    RCAReviewRecord.workspace_id == workspace_id,
+                )
+                .order_by(RCAReviewRecord.created_at.desc())
             )
-            .order_by(RCAReviewRecord.created_at.desc())
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     return {
         "investigation_id": str(investigation_id),
         "has_rca": report_row is not None,
@@ -580,7 +588,9 @@ async def get_investigation_rca(
     }
 
 
-@router.get("/investigations/{investigation_id}/rca/hypotheses", response_model=list[dict[str, Any]])
+@router.get(
+    "/investigations/{investigation_id}/rca/hypotheses", response_model=list[dict[str, Any]]
+)
 async def list_rca_hypotheses(
     workspace_id: UUID,
     investigation_id: UUID,
@@ -593,15 +603,19 @@ async def list_rca_hypotheses(
     """List ranked RCA hypotheses for an investigation."""
     await _get_scoped_investigation(session, workspace_id, investigation_id)
     rows = (
-        await session.execute(
-            select(RCAHypothesisRecord)
-            .where(
-                RCAHypothesisRecord.investigation_id == investigation_id,
-                RCAHypothesisRecord.workspace_id == workspace_id,
+        (
+            await session.execute(
+                select(RCAHypothesisRecord)
+                .where(
+                    RCAHypothesisRecord.investigation_id == investigation_id,
+                    RCAHypothesisRecord.workspace_id == workspace_id,
+                )
+                .order_by(RCAHypothesisRecord.support_score.desc())
             )
-            .order_by(RCAHypothesisRecord.support_score.desc())
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return [r.hypothesis_json for r in rows]
 
 
@@ -622,27 +636,35 @@ async def get_rca_hypothesis_detail(
     """Get a single RCA hypothesis and its mapped evidence links."""
     await _get_scoped_investigation(session, workspace_id, investigation_id)
     hyp_row = (
-        await session.execute(
-            select(RCAHypothesisRecord)
-            .where(
-                RCAHypothesisRecord.investigation_id == investigation_id,
-                RCAHypothesisRecord.workspace_id == workspace_id,
-                RCAHypothesisRecord.hypothesis_id == hypothesis_id,
+        (
+            await session.execute(
+                select(RCAHypothesisRecord)
+                .where(
+                    RCAHypothesisRecord.investigation_id == investigation_id,
+                    RCAHypothesisRecord.workspace_id == workspace_id,
+                    RCAHypothesisRecord.hypothesis_id == hypothesis_id,
+                )
+                .order_by(RCAHypothesisRecord.revision.desc())
             )
-            .order_by(RCAHypothesisRecord.revision.desc())
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     if hyp_row is None:
         raise NotFoundError("RCA hypothesis not found")
     ev_rows = (
-        await session.execute(
-            select(RCAHypothesisEvidenceRecord).where(
-                RCAHypothesisEvidenceRecord.investigation_id == investigation_id,
-                RCAHypothesisEvidenceRecord.workspace_id == workspace_id,
-                RCAHypothesisEvidenceRecord.hypothesis_id == hypothesis_id,
+        (
+            await session.execute(
+                select(RCAHypothesisEvidenceRecord).where(
+                    RCAHypothesisEvidenceRecord.investigation_id == investigation_id,
+                    RCAHypothesisEvidenceRecord.workspace_id == workspace_id,
+                    RCAHypothesisEvidenceRecord.hypothesis_id == hypothesis_id,
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return {
         "hypothesis": hyp_row.hypothesis_json,
         "evidence_links": [
@@ -671,15 +693,19 @@ async def get_rca_causal_graph(
     """Return the validated causal graph from the latest RCA report."""
     await _get_scoped_investigation(session, workspace_id, investigation_id)
     report_row = (
-        await session.execute(
-            select(RCAReportRecord)
-            .where(
-                RCAReportRecord.investigation_id == investigation_id,
-                RCAReportRecord.workspace_id == workspace_id,
+        (
+            await session.execute(
+                select(RCAReportRecord)
+                .where(
+                    RCAReportRecord.investigation_id == investigation_id,
+                    RCAReportRecord.workspace_id == workspace_id,
+                )
+                .order_by(RCAReportRecord.report_version.desc())
             )
-            .order_by(RCAReportRecord.report_version.desc())
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     if report_row is None:
         return {"nodes": [], "edges": [], "has_feedback_loop": False, "validation_errors": []}
     return dict(report_row.report_json.get("causal_graph") or {})
@@ -698,15 +724,19 @@ async def get_rca_timeline(
     """Return the normalized UTC incident timeline from the latest RCA report."""
     await _get_scoped_investigation(session, workspace_id, investigation_id)
     report_row = (
-        await session.execute(
-            select(RCAReportRecord)
-            .where(
-                RCAReportRecord.investigation_id == investigation_id,
-                RCAReportRecord.workspace_id == workspace_id,
+        (
+            await session.execute(
+                select(RCAReportRecord)
+                .where(
+                    RCAReportRecord.investigation_id == investigation_id,
+                    RCAReportRecord.workspace_id == workspace_id,
+                )
+                .order_by(RCAReportRecord.report_version.desc())
             )
-            .order_by(RCAReportRecord.report_version.desc())
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     if report_row is None:
         return []
     return list(report_row.report_json.get("incident_timeline") or [])
@@ -725,15 +755,19 @@ async def list_rca_reports(
     """List immutable persisted RCA reports for an investigation."""
     await _get_scoped_investigation(session, workspace_id, investigation_id)
     rows = (
-        await session.execute(
-            select(RCAReportRecord)
-            .where(
-                RCAReportRecord.investigation_id == investigation_id,
-                RCAReportRecord.workspace_id == workspace_id,
+        (
+            await session.execute(
+                select(RCAReportRecord)
+                .where(
+                    RCAReportRecord.investigation_id == investigation_id,
+                    RCAReportRecord.workspace_id == workspace_id,
+                )
+                .order_by(RCAReportRecord.report_version.desc(), RCAReportRecord.created_at.desc())
             )
-            .order_by(RCAReportRecord.report_version.desc(), RCAReportRecord.created_at.desc())
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return [r.report_json for r in rows]
 
 

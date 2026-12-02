@@ -78,9 +78,7 @@ def score_hypothesis(
         if grp not in opposing_groups or val > opposing_groups[grp]:
             opposing_groups[grp] = val
 
-    avg_opposing = (
-        sum(opposing_groups.values()) / len(opposing_groups) if opposing_groups else 0.0
-    )
+    avg_opposing = sum(opposing_groups.values()) / len(opposing_groups) if opposing_groups else 0.0
 
     missing_ratio = min(1.0, len(hypothesis.missing_evidence) / 3.0)
 
@@ -144,7 +142,9 @@ def assess_confidence(
             rationale="Cannot establish root cause without collected telemetry evidence.",
         )
 
-    strong_evidence = top_score.supporting_strength >= 22.0 and top_score.evidence_quality_factor >= 0.70
+    strong_evidence = (
+        top_score.supporting_strength >= 22.0 and top_score.evidence_quality_factor >= 0.70
+    )
     indep = top_score.independent_corroboration_count
     coherent_causal = bool(top_hypothesis.causal_explanation.strip())
     unresolved_critical = sum(
@@ -155,7 +155,9 @@ def assess_confidence(
     )
 
     if not strong_evidence:
-        limitations.append("Supporting evidence strength or quality is below high-confidence threshold.")
+        limitations.append(
+            "Supporting evidence strength or quality is below high-confidence threshold."
+        )
     if indep < 2:
         limitations.append("Fewer than two independent corroborating telemetry sources.")
     if not coherent_causal:
@@ -182,7 +184,9 @@ def assess_confidence(
         rationale = "Strong independent corroboration, coherent causal chain, and no critical contradictions."
     elif top_score.independent_corroboration_count >= 1 and top_score.supporting_strength >= 15.0:
         level = "MEDIUM"
-        rationale = "Supported by direct evidence, but one or more high-confidence criteria remain open."
+        rationale = (
+            "Supported by direct evidence, but one or more high-confidence criteria remain open."
+        )
     elif top_score.supporting_strength > 0:
         level = "LOW"
         rationale = "Weak or incomplete supporting evidence; treat conclusion as tentative."

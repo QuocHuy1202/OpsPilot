@@ -70,13 +70,17 @@ def validate_rca_deterministically(
         or bool(unsupported)
     ):
         exceeds_evidence = True
-        unsupported.append("HIGH confidence claimed without meeting corroboration/contradiction rules")
+        unsupported.append(
+            "HIGH confidence claimed without meeting corroboration/contradiction rules"
+        )
 
     # Check if top hypothesis confuses a mere symptom/factor with a root cause
     confuses_factor = False
     if top_hyp and top_hyp.category == "symptom":
         confuses_factor = True
-        unsupported.append("Selected root cause is categorized as a symptom rather than a root cause")
+        unsupported.append(
+            "Selected root cause is categorized as a symptom rather than a root cause"
+        )
 
     follow_ups: list[FollowUpInvestigationRequest] = list(rca_result.follow_up_requests)
 
