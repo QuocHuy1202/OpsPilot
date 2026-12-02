@@ -77,6 +77,7 @@ class Settings(BaseSettings):
     agent_critic_model: str = ""
     agent_rca_model: str = ""
     agent_remediation_model: str = ""
+    agent_verification_model: str = ""
     agent_temperature: float = 0.1
     agent_max_supervisor_rounds: int = 12
     agent_max_tasks: int = 12
@@ -102,6 +103,29 @@ class Settings(BaseSettings):
     remediation_approval_ttl_seconds: int = 900
     remediation_execution_timeout_seconds: int = 120
     remediation_max_concurrent_executions: int = 1
+
+    # Verification & Long-term Memory (Phase 7)
+    verification_min_observation_seconds: int = 30
+    verification_max_observation_seconds: int = 180
+    verification_poll_interval_seconds: int = 5
+    verification_min_request_samples: int = 100
+    verification_required_stable_windows: int = 2
+    verification_max_llm_calls: int = 4
+    verification_max_follow_up_tasks: int = 4
+    verification_max_rounds: int = 3
+    verification_max_concurrent_runs: int = 2
+    require_human_incident_closure: bool = True
+
+    memory_enabled: bool = True
+    memory_embeddings_enabled: bool = False
+    memory_embedding_provider: str = ""
+    memory_embedding_model: str = ""
+    memory_embedding_dimensions: int = 0
+    memory_retrieval_top_k: int = 5
+    memory_max_context_tokens: int = 3000
+    memory_max_records_per_source: int = 2
+    memory_max_retrieval_calls: int = 2
+    memory_max_extraction_llm_calls: int = 2
 
     # Git & deployment fixtures
     git_fixture_path: str = "/fixtures/demo-repo"

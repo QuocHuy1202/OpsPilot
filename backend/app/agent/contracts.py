@@ -16,6 +16,7 @@ AgentId = Literal[
     "critic_agent",
     "root_cause_agent",
     "remediation_agent",
+    "verification_agent",
 ]
 
 SpecialistAgentId = Literal[
@@ -171,7 +172,7 @@ class AgentDefinition(BaseModel):
     responsibilities: list[str]
     allowed_tools: tuple[str, ...]
     required_permissions: tuple[str, ...]
-    model_role: Literal["supervisor", "specialist", "critic", "rca", "remediation"]
+    model_role: Literal["supervisor", "specialist", "critic", "rca", "remediation", "verification"]
     max_tool_calls: int
     max_llm_calls: int
     max_duration_seconds: int

@@ -155,6 +155,30 @@ REMEDIATION_EXECUTION_DURATION_SECONDS = Histogram(
     ["action_id"],
 )
 
+VERIFICATION_RUNS_TOTAL = Counter(
+    "opspilot_verification_runs_total",
+    "Total verification runs by recovery classification",
+    ["classification"],
+)
+
+MEMORY_EXTRACTIONS_TOTAL = Counter(
+    "opspilot_memory_extractions_total",
+    "Total memory records extracted by type and status",
+    ["memory_type", "status"],
+)
+
+MEMORY_RETRIEVALS_TOTAL = Counter(
+    "opspilot_memory_retrievals_total",
+    "Total memory retrieval queries by mode",
+    ["mode"],
+)
+
+MEMORY_FEEDBACK_TOTAL = Counter(
+    "opspilot_memory_feedback_total",
+    "Total memory usefulness feedback submissions by category",
+    ["category"],
+)
+
 
 def record_agent_execution_metrics(
     *,

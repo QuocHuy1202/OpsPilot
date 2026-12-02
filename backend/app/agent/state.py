@@ -145,3 +145,7 @@ class InvestigationState(TypedDict, total=False):
     post_execution_checks: dict[str, Any]
     remediation_report: dict[str, Any]
     verification_handoff: dict[str, Any]
+
+    # Verification & Memory (Phase 7)
+    historical_memories: list[dict[str, Any]]
+    verification_report: dict[str, Any]

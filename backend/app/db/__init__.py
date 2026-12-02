@@ -9,6 +9,8 @@ from app.db.models import (
     Investigation,
     InvestigationEvent,
     InvestigationTaskRecord,
+    MemoryFeedbackRecord,
+    MemoryRecordDB,
     Organization,
     Project,
     RCAHypothesisEvidenceRecord,
@@ -23,6 +25,7 @@ from app.db.models import (
     Service,
     ToolCall,
     User,
+    VerificationRunRecord,
     Workspace,
     WorkspaceMember,
 )
@@ -36,6 +39,8 @@ __all__ = [
     "Investigation",
     "InvestigationEvent",
     "InvestigationTaskRecord",
+    "MemoryFeedbackRecord",
+    "MemoryRecordDB",
     "Organization",
     "Project",
     "RCAHypothesisEvidenceRecord",
@@ -50,6 +55,7 @@ __all__ = [
     "Service",
     "ToolCall",
     "User",
+    "VerificationRunRecord",
     "Workspace",
     "WorkspaceMember",
 ]

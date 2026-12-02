@@ -84,15 +84,98 @@ SPECIALIST_DISPATCH = {
 
 
 async def load_context_node(state: InvestigationState) -> dict[str, Any]:
-    """Check cancellation and emit investigation.started."""
+    """Check cancellation, retrieve bounded workspace historical memory, and emit started."""
     rt = _get_runtime(state)
     await rt.emit_event(
         "investigation.started", {"objective": state.get("investigation_objective", "")}
     )
+
+    historical_memories: list[dict[str, Any]] = []
+    from app.core.config import get_settings
+
+    cfg = get_settings()
+    if cfg.memory_enabled and state.get("workspace_id"):
+        try:
+            from sqlalchemy import select
+
+            from app.db.models import MemoryRecordDB
+            from app.memory.contracts import MemoryProvenance, MemoryRecord, MemoryRetrievalQuery
+            from app.memory.retrieval import retrieve_memories
+
+            ws_uuid = UUID(state["workspace_id"])
+            async with rt.session_factory() as session:
+                rows = (
+                    (
+                        await session.execute(
+                            select(MemoryRecordDB)
+                            .where(MemoryRecordDB.workspace_id == ws_uuid)
+                            .order_by(MemoryRecordDB.created_at.desc())
+                            .limit(50)
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+            candidates = [
+                MemoryRecord(
+                    memory_id=r.memory_id,
+                    workspace_id=str(r.workspace_id),
+                    service_name=r.service_name,
+                    memory_type=r.memory_type,
+                    title=r.title,
+                    summary=r.summary,
+                    symptoms=list(r.symptoms_json),
+                    root_cause_summary=r.root_cause_summary,
+                    remediation_action_id=r.remediation_action_id,
+                    outcome_label=r.outcome_label,
+                    status=r.status,
+                    content_version=r.content_version,
+                    content_hash=r.content_hash,
+                    provenance=MemoryProvenance.model_validate(r.provenance_json),
+                    content_json=dict(r.content_json),
+                )
+                for r in rows
+            ]
+            q_text = f"{state.get('investigation_objective', '')} {(state.get('incident_context') or {}).get('description', '')}"
+            if len(q_text.strip()) >= 2 and candidates:
+                res = await retrieve_memories(
+                    query=MemoryRetrievalQuery(
+                        workspace_id=str(ws_uuid),
+                        query_text=q_text[:400],
+                        top_k=cfg.memory_retrieval_top_k,
+                    ),
+                    candidates=candidates,
+                )
+                historical_memories = [
+                    {
+                        "memory_id": it.memory.memory_id,
+                        "memory_type": it.memory.memory_type,
+                        "status": it.memory.status,
+                        "outcome_label": it.memory.outcome_label,
+                        "title": it.memory.title,
+                        "summary": it.memory.summary[:400],
+                        "fused_score": it.fused_score,
+                        "advisory_only": True,
+                    }
+                    for it in res.items
+                ]
+                if historical_memories:
+                    await rt.emit_event(
+                        "memory.retrieved",
+                        {
+                            "retrieval_mode": res.retrieval_mode,
+                            "count": len(historical_memories),
+                            "memory_ids": [m["memory_id"] for m in historical_memories],
+                        },
+                    )
+        except Exception:
+            historical_memories = []
+
     cancelled = await rt.is_cancelling()
     return {
         "investigation_status": "CANCELLING" if cancelled else "RUNNING",
         "cancellation_requested": cancelled,
+        "historical_memories": historical_memories,
     }
 
 

@@ -130,6 +130,43 @@ export function InvestigationsPage() {
   const latestApproval = remState?.approvals?.[0] ?? null;
   const latestExecution = remState?.executions?.[0] ?? null;
 
+  const verQuery = useQuery({
+    queryKey: ["investigation-verification", activeWorkspaceId, activeInv?.id],
+    queryFn: () => apiClient.getInvestigationVerification(activeWorkspaceId!, activeInv!.id),
+    enabled: Boolean(activeWorkspaceId && activeInv?.id),
+    refetchInterval: isRunning ? 3000 : false,
+  });
+
+  const runVerMutation = useMutation({
+    mutationFn: (invId: string) =>
+      apiClient.runInvestigationVerification(activeWorkspaceId!, invId),
+    onSuccess: () => {
+      setActionError(null);
+      void queryClient.invalidateQueries({
+        queryKey: ["investigation-verification", activeWorkspaceId, activeInv?.id],
+      });
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiClientError ? `${err.code}: ${err.message}` : err.message);
+    },
+  });
+
+  const closeIncidentMutation = useMutation({
+    mutationFn: (incidentId: string) =>
+      apiClient.confirmIncidentClosure(activeWorkspaceId!, incidentId),
+    onSuccess: () => {
+      setActionError(null);
+      void queryClient.invalidateQueries({
+        queryKey: ["investigation-verification", activeWorkspaceId, activeInv?.id],
+      });
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiClientError ? `${err.code}: ${err.message}` : err.message);
+    },
+  });
+
+  const verReport = verQuery.data?.latest_report ?? null;
+
   const cancelMutation = useMutation({
     mutationFn: (id: string) => apiClient.cancelInvestigation(activeWorkspaceId!, id),
     onSuccess: () => {
@@ -623,6 +660,78 @@ export function InvestigationsPage() {
                           </div>
                         )}
                       </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-slate-900 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-medium text-white">
+                    Verification Center & Incident Closure
+                  </h3>
+                  {rcaReport && (
+                    <button
+                      type="button"
+                      disabled={runVerMutation.isPending}
+                      onClick={() => runVerMutation.mutate(activeInv.id)}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500"
+                    >
+                      Run Verification
+                    </button>
+                  )}
+                </div>
+
+                {!verReport ? (
+                  <EmptyState
+                    title="No verification report yet"
+                    description="Run post-remediation verification to evaluate recovery criteria, workload comparability, and regressions."
+                  />
+                ) : (
+                  <div className="space-y-3 text-xs">
+                    <div className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-white">
+                          Recovery: {verReport.recovery.classification}
+                        </span>
+                        <span className="text-slate-400">
+                          Critic: {verReport.critic_review.verdict}
+                        </span>
+                      </div>
+                      <p className="text-slate-300">{verReport.recovery.summary}</p>
+                      <div className="text-[11px] text-slate-400">
+                        Workload comparable: {String(verReport.workload_comparability.comparable)} (
+                        {verReport.workload_comparability.reason})
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {verReport.criteria_results.map((c) => (
+                        <div
+                          key={c.criterion_id}
+                          className="rounded bg-slate-950 px-2.5 py-1.5 flex items-center justify-between gap-2"
+                        >
+                          <span className="text-slate-200">{c.description}</span>
+                          <span
+                            className={`font-mono ${
+                              c.result === "PASS" ? "text-emerald-400" : "text-amber-300"
+                            }`}
+                          >
+                            {c.result}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {verReport.resolution_recommendation.eligible_for_closure && (
+                      <button
+                        type="button"
+                        disabled={closeIncidentMutation.isPending}
+                        onClick={() => closeIncidentMutation.mutate(activeInv.incident_id)}
+                        className="rounded bg-emerald-700 px-3 py-1.5 text-white hover:bg-emerald-600"
+                      >
+                        Confirm Human Incident Closure
+                      </button>
                     )}
                   </div>
                 )}
