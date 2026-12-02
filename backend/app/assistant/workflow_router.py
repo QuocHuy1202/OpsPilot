@@ -1,0 +1,30 @@
+"""Smallest-workflow router mapping Assistant intents to OpsPilot subsystems."""
+
+from app.assistant.contracts import AssistantIntent, WorkflowRoute
+
+_INTENT_TO_WORKFLOW: dict[AssistantIntent, WorkflowRoute] = {
+    "GENERAL_CONVERSATION": "DIRECT_RESPONSE",
+    "UNSUPPORTED_REQUEST": "DIRECT_RESPONSE",
+    "CLARIFICATION_REQUIRED": "CLARIFY",
+    "SYSTEM_HEALTH_CHECK": "READ_ONLY_TOOL",
+    "SERVICE_HEALTH_CHECK": "READ_ONLY_TOOL",
+    "METRICS_QUERY": "READ_ONLY_TOOL",
+    "LOG_ANALYSIS": "READ_ONLY_TOOL",
+    "TRACE_ANALYSIS": "READ_ONLY_TOOL",
+    "DEPLOYMENT_REVIEW": "READ_ONLY_TOOL",
+    "DATABASE_ANALYSIS": "DATABASE_DIAGNOSTIC",
+    "INCIDENT_INVESTIGATION": "LANGGRAPH_INVESTIGATION",
+    "INVESTIGATION_FOLLOWUP": "LANGGRAPH_INVESTIGATION",
+    "REMEDIATION_RECOMMENDATION": "REMEDIATION_HANDOFF",
+    "APPROVAL_STATUS": "REMEDIATION_HANDOFF",
+    "RECOVERY_VERIFICATION": "VERIFICATION_REPORT",
+    "MEMORY_SEARCH": "MEMORY_LOOKUP",
+    "REPORT_GENERATION": "REPORT_WORKFLOW",
+    "MONITORING_CONFIGURATION": "MONITORING_ACTION",
+    "SCHEDULED_TASK_CONFIGURATION": "MONITORING_ACTION",
+}
+
+
+def select_workflow(intent: AssistantIntent) -> WorkflowRoute:
+    """Route each intent to the smallest appropriate workflow (never over-invoking 10 agents)."""
+    return _INTENT_TO_WORKFLOW.get(intent, "DIRECT_RESPONSE")

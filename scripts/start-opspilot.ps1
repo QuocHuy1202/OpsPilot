@@ -41,7 +41,10 @@ if (-not $ready) {
 
 Write-Host ""
 Write-Host "OpsPilot is READY:"
-Write-Host "  Frontend UI : http://localhost:15173"
-Write-Host "  Backend API : http://localhost:18000/api/docs"
-Write-Host "  MCP Agent   : http://localhost:18000/api/v1/workspaces/<WORKSPACE_ID>/mcp/agent"
+Write-Host "  AI Assistant : http://localhost:15173/assistant"
+Write-Host "  Monitoring   : http://localhost:15173/monitoring"
+Write-Host "  Frontend UI  : http://localhost:15173"
+Write-Host "  Backend API  : http://localhost:18000/api/docs"
+Write-Host "  MCP Agent    : http://localhost:18000/api/v1/workspaces/<WORKSPACE_ID>/mcp/agent"
+Write-Host "  Scheduler    : Active inside investigation worker (deterministic monitoring & scheduled jobs)"
 Write-Host "  Note: If agy/codex CLI is NOT_INSTALLED, use 'antigravity_interactive' via Antigravity IDE MCP."

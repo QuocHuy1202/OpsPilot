@@ -78,7 +78,21 @@ async def worker_loop() -> None:
                 logger.error("investigation_worker_job_failed", error=type(exc).__name__)
 
     try:
+        last_sched_check = 0.0
+        loop_clock = asyncio.get_running_loop()
         while not stop_event.is_set():
+            now_mono = loop_clock.time()
+            if now_mono - last_sched_check >= 30.0:
+                last_sched_check = now_mono
+                try:
+                    from app.monitoring.service import run_due_scheduled_jobs
+
+                    async with factory() as sched_session:
+                        await run_due_scheduled_jobs(
+                            sched_session, worker_id="investigation-worker"
+                        )
+                except Exception as exc:
+                    logger.warning("scheduled_job_tick_failed", error=type(exc).__name__)
             try:
                 item = await redis_client.blpop([QUEUE_KEY], timeout=2)
             except Exception:

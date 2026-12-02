@@ -867,6 +867,126 @@ export const apiClient = {
     request<OptimizationTelemetry>(
       `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/optimization`,
     ),
+  listConversations: (workspaceId: string) =>
+    request<ConversationItem[]>(`/api/v1/workspaces/${workspaceId}/assistant/conversations`),
+  createConversation: (
+    workspaceId: string,
+    payload: { title?: string; service_name?: string; preferred_runtime?: string },
+  ) =>
+    request<ConversationItem>(`/api/v1/workspaces/${workspaceId}/assistant/conversations`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateConversation: (
+    workspaceId: string,
+    conversationId: string,
+    payload: { title?: string; status?: "ACTIVE" | "ARCHIVED"; preferred_runtime?: string },
+  ) =>
+    request<ConversationItem>(
+      `/api/v1/workspaces/${workspaceId}/assistant/conversations/${conversationId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      },
+    ),
+  deleteConversation: (workspaceId: string, conversationId: string) =>
+    request<{ status: string }>(
+      `/api/v1/workspaces/${workspaceId}/assistant/conversations/${conversationId}`,
+      { method: "DELETE" },
+    ),
+  listMessages: (workspaceId: string, conversationId: string) =>
+    request<AssistantMessage[]>(
+      `/api/v1/workspaces/${workspaceId}/assistant/conversations/${conversationId}/messages`,
+    ),
+  sendAssistantMessage: (
+    workspaceId: string,
+    conversationId: string,
+    payload: {
+      content: string;
+      idempotency_key?: string;
+      service_name?: string;
+      execution_mode?: string;
+    },
+  ) =>
+    request<SendMessageResponse>(
+      `/api/v1/workspaces/${workspaceId}/assistant/conversations/${conversationId}/messages`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    ),
+  cancelAssistantRun: (workspaceId: string, runId: string) =>
+    request<AssistantRunItem>(`/api/v1/workspaces/${workspaceId}/assistant/runs/${runId}/cancel`, {
+      method: "POST",
+    }),
+  listMonitoringRules: (workspaceId: string) =>
+    request<MonitoringRuleItem[]>(`/api/v1/workspaces/${workspaceId}/monitoring/rules`),
+  createMonitoringRule: (
+    workspaceId: string,
+    payload: {
+      name: string;
+      service_name: string;
+      metric_name: string;
+      comparison: string;
+      threshold: number;
+      severity: string;
+      auto_investigation_policy: string;
+    },
+  ) =>
+    request<MonitoringRuleItem>(`/api/v1/workspaces/${workspaceId}/monitoring/rules`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  evaluateMonitoringRule: (
+    workspaceId: string,
+    ruleId: string,
+    payload: { samples: number[]; telemetry_available: boolean },
+  ) =>
+    request<Record<string, unknown>>(
+      `/api/v1/workspaces/${workspaceId}/monitoring/rules/${ruleId}/evaluate`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    ),
+  listMonitoringAlerts: (workspaceId: string) =>
+    request<MonitoringAlertItem[]>(`/api/v1/workspaces/${workspaceId}/monitoring/alerts`),
+  ackMonitoringAlert: (workspaceId: string, alertId: string) =>
+    request<MonitoringAlertItem>(
+      `/api/v1/workspaces/${workspaceId}/monitoring/alerts/${alertId}/acknowledge`,
+      { method: "POST" },
+    ),
+  resolveMonitoringAlert: (workspaceId: string, alertId: string) =>
+    request<MonitoringAlertItem>(
+      `/api/v1/workspaces/${workspaceId}/monitoring/alerts/${alertId}/resolve`,
+      { method: "POST" },
+    ),
+  listScheduledJobs: (workspaceId: string) =>
+    request<ScheduledJobItem[]>(`/api/v1/workspaces/${workspaceId}/scheduled-jobs`),
+  createScheduledJob: (
+    workspaceId: string,
+    payload: { name: string; job_type: string; interval_seconds: number; service_name?: string },
+  ) =>
+    request<ScheduledJobItem>(`/api/v1/workspaces/${workspaceId}/scheduled-jobs`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  triggerScheduledJob: (workspaceId: string, jobId: string) =>
+    request<ScheduledJobRunItem | null>(
+      `/api/v1/workspaces/${workspaceId}/scheduled-jobs/${jobId}/trigger`,
+      { method: "POST" },
+    ),
+  listNotifications: (workspaceId: string) =>
+    request<NotificationListResponse>(`/api/v1/workspaces/${workspaceId}/notifications`),
+  markNotificationRead: (workspaceId: string, notificationId: string) =>
+    request<NotificationItem>(
+      `/api/v1/workspaces/${workspaceId}/notifications/${notificationId}/read`,
+      { method: "POST" },
+    ),
+  generateReport: (workspaceId: string, reportType = "CURRENT_SYSTEM_HEALTH") =>
+    request<OperationalReportItem>(
+      `/api/v1/workspaces/${workspaceId}/reports?report_type=${encodeURIComponent(reportType)}`,
+    ),
 };
 
 export interface DashboardOverview {
@@ -1145,4 +1265,136 @@ export interface OptimizationTelemetry {
     rationale: string;
   } | null;
   reasoning_provenance: Record<string, string>;
+}
+
+export interface ConversationItem {
+  id: string;
+  workspace_id: string;
+  project_id: string | null;
+  user_id: string;
+  title: string;
+  status: string;
+  service_name: string | null;
+  active_investigation_id: string | null;
+  preferred_runtime: string;
+  summary: string;
+  resource_links: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AssistantContentBlock {
+  block_type: string;
+  title: string;
+  data: Record<string, unknown>;
+}
+
+export interface AssistantMessage {
+  id: string;
+  conversation_id: string;
+  role: string;
+  content: string;
+  content_blocks: AssistantContentBlock[];
+  evidence_refs: Array<Record<string, unknown>>;
+  run_id: string | null;
+  created_at: string;
+}
+
+export interface AssistantRunItem {
+  id: string;
+  conversation_id: string;
+  workspace_id: string;
+  status: string;
+  intent: string;
+  intent_provenance: string;
+  execution_mode: string;
+  workflow_selected: string;
+  linked_investigation_id: string | null;
+  waiting_instruction: string | null;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface SendMessageResponse {
+  user_message: AssistantMessage;
+  assistant_message: AssistantMessage | null;
+  run: AssistantRunItem;
+}
+
+export interface MonitoringRuleItem {
+  id: string;
+  workspace_id: string;
+  name: string;
+  service_name: string;
+  metric_name: string;
+  comparison: string;
+  threshold: number;
+  severity: string;
+  enabled: boolean;
+  auto_investigation_policy: string;
+  rule_version: number;
+  created_at: string;
+}
+
+export interface MonitoringAlertItem {
+  id: string;
+  workspace_id: string;
+  rule_id: string;
+  service_name: string;
+  fingerprint: string;
+  status: string;
+  severity: string;
+  summary: string;
+  observed_value: number | null;
+  threshold_value: number;
+  sample_count: number;
+  linked_incident_id: string | null;
+  linked_investigation_id: string | null;
+  first_observed_at: string;
+  last_observed_at: string;
+}
+
+export interface ScheduledJobItem {
+  id: string;
+  workspace_id: string;
+  name: string;
+  job_type: string;
+  service_name: string | null;
+  interval_seconds: number;
+  enabled: boolean;
+  next_run_at: string;
+  last_run_at: string | null;
+}
+
+export interface ScheduledJobRunItem {
+  id: string;
+  job_id: string;
+  status: string;
+  summary: string;
+  started_at: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  category: string;
+  severity: string;
+  title: string;
+  message: string;
+  deep_link: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  unread_count: number;
+}
+
+export interface OperationalReportItem {
+  report_type: string;
+  workspace_id: string;
+  generated_at: string;
+  health_classification: "Healthy" | "Degraded" | "Unavailable" | "Unknown";
+  metrics: Record<string, number>;
+  summary: string;
 }

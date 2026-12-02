@@ -1,7 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   AlertTriangle,
+  Bell,
   Bot,
   Brain,
   ChevronLeft,
@@ -13,6 +14,7 @@ import {
   Layers,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   Moon,
   ScrollText,
   Search,
@@ -33,6 +35,8 @@ const NAV_GROUPS = [
     group: "OPERATIONS",
     items: [
       { to: "/", label: "Overview", icon: LayoutDashboard },
+      { to: "/assistant", label: "AI Assistant", icon: MessageSquare },
+      { to: "/monitoring", label: "Monitoring", icon: Activity },
       { to: "/incidents", label: "Incidents", icon: AlertTriangle },
       { to: "/investigations", label: "Investigations", icon: Bot },
       { to: "/approvals", label: "Approvals", icon: ShieldCheck, badgeKey: "approvals" },
@@ -77,7 +81,9 @@ export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const { user, activeWorkspaceId, setActiveWorkspaceId, logout } = useAuth();
+  const queryClient = useQueryClient();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
@@ -89,6 +95,20 @@ export function Layout() {
     queryFn: () => apiClient.getDashboardOverview(activeWorkspaceId!, "7d"),
     enabled: Boolean(activeWorkspaceId),
     refetchInterval: 30000,
+  });
+
+  const notificationsQuery = useQuery({
+    queryKey: ["notifications", activeWorkspaceId],
+    queryFn: () => apiClient.listNotifications(activeWorkspaceId!),
+    enabled: Boolean(activeWorkspaceId),
+    refetchInterval: 20000,
+  });
+
+  const markReadMut = useMutation({
+    mutationFn: (id: string) => apiClient.markNotificationRead(activeWorkspaceId!, id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["notifications", activeWorkspaceId] });
+    },
   });
 
   const searchResultsQuery = useQuery({
@@ -251,6 +271,66 @@ export function Layout() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Notifications"
+                onClick={() => setNotifOpen((v) => !v)}
+                className="relative rounded-lg border border-slate-700 bg-slate-800 p-2 text-slate-300 hover:bg-slate-700"
+              >
+                <Bell className="h-4 w-4" />
+                {(notificationsQuery.data?.unread_count ?? 0) > 0 && (
+                  <span className="absolute -right-1 -top-1 rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
+                    {notificationsQuery.data?.unread_count}
+                  </span>
+                )}
+              </button>
+              {notifOpen && (
+                <div className="absolute right-0 top-11 z-50 w-80 rounded-xl border border-slate-700 bg-slate-900 p-3 shadow-xl space-y-2 max-h-80 overflow-y-auto text-xs">
+                  <div className="font-semibold text-white">Notifications</div>
+                  {(notificationsQuery.data?.items ?? []).length === 0 ? (
+                    <div className="text-slate-400">No notifications yet.</div>
+                  ) : (
+                    (notificationsQuery.data?.items ?? []).slice(0, 10).map((n) => (
+                      <div
+                        key={n.id}
+                        className={`rounded-lg border p-2 ${
+                          n.read_at
+                            ? "border-slate-800 bg-slate-950/60 text-slate-400"
+                            : "border-indigo-500/40 bg-indigo-500/10 text-slate-200"
+                        }`}
+                      >
+                        <div className="font-medium">{n.title}</div>
+                        <div className="text-[11px] opacity-80">{n.message}</div>
+                        <div className="mt-1 flex items-center justify-between text-[10px]">
+                          {n.deep_link && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNotifOpen(false);
+                                navigate(n.deep_link!);
+                              }}
+                              className="text-indigo-400 hover:underline"
+                            >
+                              Open
+                            </button>
+                          )}
+                          {!n.read_at && (
+                            <button
+                              type="button"
+                              onClick={() => markReadMut.mutate(n.id)}
+                              className="text-emerald-400 hover:underline"
+                            >
+                              Mark read
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
             <button
               type="button"
               aria-label="Toggle color theme"
