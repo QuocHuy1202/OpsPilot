@@ -74,6 +74,30 @@ TOOL_TRUNCATIONS_TOTAL = Counter(
     ["tool_name"],
 )
 
+AGENT_INVOCATIONS_TOTAL = Counter(
+    "opspilot_agent_invocations_total",
+    "Total multi-agent invocations by agent_id",
+    ["agent_id"],
+)
+
+AGENT_FAILURES_TOTAL = Counter(
+    "opspilot_agent_failures_total",
+    "Total specialist agent failures by agent_id",
+    ["agent_id"],
+)
+
+AGENT_DURATION_SECONDS = Histogram(
+    "opspilot_agent_duration_seconds",
+    "Agent execution duration in seconds",
+    ["agent_id"],
+)
+
+INVESTIGATION_RUNS_TOTAL = Counter(
+    "opspilot_investigation_runs_total",
+    "Total multi-agent investigations by terminal status",
+    ["status"],
+)
+
 
 def record_agent_execution_metrics(
     *,

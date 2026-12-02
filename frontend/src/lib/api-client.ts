@@ -207,6 +207,63 @@ export interface ToolCallHistory {
   started_at: string;
 }
 
+export interface Investigation {
+  id: string;
+  workspace_id: string;
+  project_id: string;
+  service_id: string | null;
+  incident_id: string;
+  agent_run_id: string | null;
+  initiated_by: string;
+  status: string;
+  objective: string;
+  execution_mode: string;
+  plan_version: number;
+  investigation_plan: string[];
+  summary: string;
+  candidate_explanations: string[];
+  contradictions: string[];
+  unresolved_questions: string[];
+  critic_findings: Record<string, unknown>;
+  budget_snapshot: Record<string, unknown>;
+  error_message: string | null;
+  started_at: string | null;
+  ended_at: string | null;
+  created_at: string;
+}
+
+export interface InvestigationAgentStatus {
+  agent_id: string;
+  name: string;
+  model_role: string;
+  status: string;
+  tool_calls_used: number;
+  tokens_used: number;
+}
+
+export interface InvestigationTask {
+  id: string;
+  task_id: string;
+  assigned_agent_id: string;
+  objective: string;
+  status: string;
+  tool_calls_used: number;
+  llm_calls_used: number;
+  tokens_used: number;
+  estimated_cost_usd: number;
+  findings_json: Record<string, unknown>;
+  evidence_refs: string[];
+  created_at: string;
+}
+
+export interface InvestigationTimelineEvent {
+  id: string;
+  sequence: number;
+  event_type: string;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
 const TOKEN_STORAGE_KEY = "opspilot_access_token";
 
 export function getStoredToken(): string | null {
@@ -359,4 +416,43 @@ export const apiClient = {
     }),
   listToolCalls: (workspaceId: string) =>
     request<ToolCallHistory[]>(`/api/v1/workspaces/${workspaceId}/tool-calls`),
+  startInvestigation: (
+    workspaceId: string,
+    incidentId: string,
+    payload: { objective?: string; execution_mode?: "deterministic_test" | "litellm" },
+  ) =>
+    request<Investigation>(
+      `/api/v1/workspaces/${workspaceId}/incidents/${incidentId}/investigations`,
+      { method: "POST", body: JSON.stringify(payload) },
+    ),
+  listInvestigations: (workspaceId: string) =>
+    request<Investigation[]>(`/api/v1/workspaces/${workspaceId}/investigations`),
+  getInvestigation: (workspaceId: string, investigationId: string) =>
+    request<Investigation>(`/api/v1/workspaces/${workspaceId}/investigations/${investigationId}`),
+  getInvestigationAgents: (workspaceId: string, investigationId: string) =>
+    request<InvestigationAgentStatus[]>(
+      `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/agents`,
+    ),
+  getInvestigationTasks: (workspaceId: string, investigationId: string) =>
+    request<InvestigationTask[]>(
+      `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/tasks`,
+    ),
+  getInvestigationEvidence: (workspaceId: string, investigationId: string) =>
+    request<EvidenceRecord[]>(
+      `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/evidence`,
+    ),
+  getInvestigationTimeline: (workspaceId: string, investigationId: string) =>
+    request<InvestigationTimelineEvent[]>(
+      `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/timeline`,
+    ),
+  cancelInvestigation: (workspaceId: string, investigationId: string) =>
+    request<Investigation>(
+      `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/cancel`,
+      { method: "POST" },
+    ),
+  resumeInvestigation: (workspaceId: string, investigationId: string) =>
+    request<Investigation>(
+      `/api/v1/workspaces/${workspaceId}/investigations/${investigationId}/resume`,
+      { method: "POST" },
+    ),
 };

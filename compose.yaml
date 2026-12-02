@@ -154,6 +154,54 @@ services:
       timeout: 5s
       retries: 5
 
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["python", "-m", "app.workers.investigation_worker"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://opspilot:CHANGE_ME_POSTGRES_PASSWORD@postgres:5432/opspilot}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      INTERNAL_SANDBOX_TOKEN: ${INTERNAL_SANDBOX_TOKEN:-CHANGE_ME_INTERNAL_SANDBOX_TOKEN}
+      SANDBOX_READONLY_DATABASE_URL: ${SANDBOX_READONLY_DATABASE_URL:-postgresql+asyncpg://sandbox_readonly:CHANGE_ME_SANDBOX_RO_PASSWORD@sandbox-postgres:5432/orders_sandbox}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-http://prometheus:9090}
+      ORDERS_API_SANDBOX_URL: http://orders-api-sandbox:8001
+      INVENTORY_SERVICE_SANDBOX_URL: http://inventory-service-sandbox:8003
+      GIT_FIXTURE_PATH: /fixtures/demo-repo
+      DEPLOYMENTS_FIXTURE_PATH: /fixtures/deployments/deployments.json
+    volumes:
+      - ./fixtures/git-repo:/fixtures/demo-repo:ro
+      - ./fixtures/deployments:/fixtures/deployments:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend_net
+      - sandbox_net
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import glob; assert any('investigation_worker' in open(p,'rb').read().decode(errors='ignore') for p in glob.glob('/proc/[0-9]*/cmdline'))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
   inventory-service-sandbox:
     build:
       context: ./sandbox/inventory-service

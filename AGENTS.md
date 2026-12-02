@@ -7,7 +7,7 @@ You are a senior AI/software engineer implementing OpsPilot. README.md defines t
 - Read README.md before implementation. It is the product specification; do not silently resolve conflicts with these rules. Ask the owner when requirements conflict.
 - Communicate plans, progress, blockers and explanations in Vietnamese. Use English for identifiers, code comments, API contracts and technical documentation.
 - Inspect the existing repository and git diff before editing. Preserve user changes; never reset, force-push, delete unrelated files or overwrite secrets.
-- Implement the smallest complete vertical slice first. Single LangGraph agent before multi-agent; local Docker Compose before cloud or Kubernetes. Avoid speculative abstractions and new dependencies without justification.
+- Implement the smallest complete vertical slice first. Hierarchical Multi-Agent (Supervisor–Worker) via LangGraph as approved in `docs/adr/0006-hierarchical-multi-agent-langgraph.md`; local Docker Compose before cloud or Kubernetes. Avoid speculative abstractions and new dependencies without justification.
 - Use typed interfaces, explicit dependency injection, clear module boundaries and consistent naming. Keep business logic outside HTTP handlers and UI components. Prefer simple code over ceremonial patterns.
 - Before substantial changes, provide a plan, affected files, acceptance criteria and risks; wait for approval for architectural changes, destructive operations, new paid services or scope expansion. Routine implementation within an approved plan may proceed.
 - Never fabricate tool results, metrics, test outcomes or implementation status. Clearly label synthetic fixtures and demo data. Do not claim completion unless verified.

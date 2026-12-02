@@ -1,6 +1,7 @@
 import {
   Activity,
   AlertTriangle,
+  Bot,
   ChevronLeft,
   ChevronRight,
   FlaskConical,
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { to: "/workspaces", label: "Workspaces", icon: Layers },
   { to: "/projects", label: "Projects", icon: FolderGit2 },
   { to: "/incidents", label: "Incidents", icon: AlertTriangle },
+  { to: "/investigations", label: "Investigations", icon: Bot },
   { to: "/sandbox", label: "Sandbox Lab", icon: FlaskConical },
   { to: "/tools", label: "Tool Playground", icon: Wrench },
   { to: "/settings", label: "Settings", icon: Settings },

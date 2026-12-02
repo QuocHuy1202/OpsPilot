@@ -39,3 +39,15 @@
 | MCP Server & LiteLLM Adapter | COMPLETED | Official `mcp` 1.30.0 (`initialize`, `tools/list`, `tools/call`), `to_litellm_tools` + `execute_litellm_tool_call` |
 | REST Tool APIs & Tool Playground | COMPLETED | `/workspaces/{id}/tools*`, `/tool-calls*`, `ToolPlaygroundPage.tsx` (`/tools`) |
 | Automated Tests & Live Validation | COMPLETED | `21 passed` backend tests, frontend lint/format/typecheck/build, `20/20` tools + `5/5` scenarios passed via `scripts/validate-tools.py` |
+
+## Phase 4 — Hierarchical Multi-Agent Core (`COMPLETED` with Real LLM `BLOCKED`)
+
+| Area | Status | Notes |
+|---|---|---|
+| ADR-0006 & Agent Registry | COMPLETED | 7 agents (`supervisor`, 5 specialists, `critic_agent`) + Phase 5–7 extension protocols |
+| LangGraph Workflow & State | COMPLETED | `Send` parallel fan-out, typed reducers, dynamic replanning, Critic review |
+| Budget, Evidence & Security | COMPLETED | Concurrency-safe `BudgetManager`, evidence ref validation, per-agent tool allowlists |
+| Checkpoints, Worker & SSE | COMPLETED | `AsyncPostgresSaver`, Redis `worker` service, `0004_investigations_phase4`, SSE `/events`, cancel & resume |
+| Frontend Investigations View | COMPLETED | `InvestigationsPage.tsx` (`/investigations`) + `Investigate` action on `IncidentsPage.tsx` |
+| Automated Tests & Test-Provider Validation | COMPLETED | `28 passed` backend tests, frontend build PASS, `5/5` scenarios `COMPLETED` (`ACCEPT`) via `scripts/validate-multi-agent.py --mode test-provider` |
+| Real LLM Validation (`--mode litellm`) | BLOCKED | `LLM_API_KEY` not configured; no paid external calls made |
